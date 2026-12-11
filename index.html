@@ -723,7 +723,9 @@ function chipSet() {
     const st = u.filter(v => v >= bb / 4);
     return st.slice(0, 4);
 }
-function padVal() { return entry === '' ? null : +entry; }
+function padVal() { if (entry === '')
+    return null; let v = +entry; const rt = state && +state.cfg.roundTo || 0; if (rt > 0 && !padAllIn)
+    v = R(Math.ceil(v / rt - 1e-9) * rt); return v; }
 function openPad(ai) { entry = ''; padAllIn = ai; $('padAI').checked = ai; $('pad').classList.add('on'); drawPad(); }
 function closePad() { $('pad').classList.remove('on'); }
 function drawPad() {

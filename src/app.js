@@ -113,7 +113,7 @@ function showdown(el){
 /* ---- amount pad ---- */
 function chipSet(){const bb=state.cfg.bb;if(S.mode==='cash'){return bb<=3?[5,25,100,500]:bb<=5?[5,25,100,1000]:[25,100,500,1000]}
   const u=[25,100,500,1000,5000,25000,100000,500000];const st=u.filter(v=>v>=bb/4);return st.slice(0,4)}
-function padVal(){return entry===''?null:+entry}
+function padVal(){if(entry==='')return null;let v=+entry;const rt=state&&+state.cfg.roundTo||0;if(rt>0&&!padAllIn)v=R(Math.ceil(v/rt-1e-9)*rt);return v}
 function openPad(ai){entry='';padAllIn=ai;$('padAI').checked=ai;$('pad').classList.add('on');drawPad()}
 function closePad(){$('pad').classList.remove('on')}
 function drawPad(){
