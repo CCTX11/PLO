@@ -276,7 +276,8 @@ function newHand(cfg) {
         p.total = R(p.total + a);
         s.antePaid = a;
     }
-    if (cfg.mode === 'cash' && cfg.straddle && live > 2) {
+    const stype = cfg.straddle === true ? 'utg' : (cfg.straddle || 'off');
+    if (cfg.mode === 'cash' && stype === 'utg' && live > 2) {
         const st = nextWhere(s, bb, inH);
         if (st !== btn || live > 3) {
             put(s.players[st], cfg.bb * 2);
@@ -284,6 +285,13 @@ function newHand(cfg) {
             last = st;
             s.straddleSeat = st;
         }
+    }
+    if (cfg.mode === 'cash' && stype === 'button' && live > 3) {
+        put(s.players[btn], cfg.bb * 2);
+        big = cfg.bb * 2;
+        last = bb;
+        s.straddleSeat = btn;
+        s.btnStr = true;
     }
     s.currentBet = big;
     s.lastRaise = big;
@@ -376,7 +384,7 @@ function advance(s, from) {
         s.toAct = -1;
         return s;
     }
-    const nx = nextWhere(s, from, p => needs(s, p));
+    const nx = (s.street === 0 && s.btnStr) ? nextBtnStr(s, from) : nextWhere(s, from, p => needs(s, p));
     if (nx >= 0) {
         s.toAct = nx;
         return s;
@@ -491,6 +499,17 @@ function livePots(s) {
         out.push({ amt: rest, elig: live.filter(p => !p.allIn).map(p => ps.indexOf(p)), open: true });
     return out;
 }
+function nextBtnStr(s, from) {
+    const L = order(s, s.bbSeat).filter(i => i !== s.button);
+    L.push(s.button);
+    const k = L.indexOf(from), n = L.length;
+    for (let j = 1; j <= n; j++) {
+        const i = L[(k + j) % n];
+        if (needs(s, s.players[i]))
+            return i;
+    }
+    return -1;
+}
 /* ===== UI ===== */
 var $ = id => document.getElementById(id);
 var KEY = 'plo-dealer-v1';
@@ -577,7 +596,7 @@ function render() {
     $('quickView').hidden = S.tab !== 'quick';
     const c = state.cfg;
     $('stakes').innerHTML = S.mode === 'cash'
-        ? `<span><b>${fmt(c.sb)}/${fmt(c.bb)}</b> cash</span>${c.straddle ? '<span>Straddle on</span>' : ''}${c.fiveX ? `<span>5x open, +${fmt(c.limpAdd)}/limper</span>` : ''}${c.roundTo > 1 ? `<span>Bets round to ${fmt(c.roundTo)}</span>` : ''}<span>${S.game}</span>`
+        ? `<span><b>${fmt(c.sb)}/${fmt(c.bb)}</b> cash</span>${c.straddle && c.straddle !== 'off' ? `<span>${c.straddle === 'button' ? 'Button' : 'UTG'} straddle</span>` : ''}${c.fiveX ? `<span>5x open, +${fmt(c.limpAdd)}/limper</span>` : ''}${c.roundTo > 1 ? `<span>Bets round to ${fmt(c.roundTo)}</span>` : ''}<span>${S.game}</span>`
         : `<span class="modebadge">Tournament</span><span>Blinds <b>${fmt(c.sb)}/${fmt(c.bb)}</b></span><span>BB ante <b>${fmt(c.ante)}</b></span><span>${S.game}</span>`;
     if (S.tab === 'quick') {
         quick();
@@ -619,7 +638,7 @@ function drawTable() {
         d.className = 'seat' + (outNext ? ' outnext' : '') + (!p.inHand ? ' out' : p.folded ? ' fold' : '') + (i === state.toAct ? ' act' : '') + (p.allIn ? ' ai' : '');
         d.style.left = x + '%';
         d.style.top = y + '%';
-        let tag = outNext ? 'out next hand' : !p.inHand ? 'dealt out' : p.folded ? 'fold' : p.allIn ? 'ALL-IN' : i === state.sbSeat ? 'SB' : i === state.bbSeat ? 'BB' : i === state.straddleSeat ? 'STR' : '';
+        let tag = outNext ? 'out next hand' : !p.inHand ? 'dealt out' : p.folded ? 'fold' : p.allIn ? 'ALL-IN' : i === state.sbSeat ? 'SB' : i === state.bbSeat ? 'BB' : i === state.straddleSeat ? (state.btnStr ? 'BTN STR' : 'STR') : '';
         if (p.stack != null && p.inHand && !p.folded && !p.allIn)
             tag = (tag ? tag + ' · ' : '') + fmt(p.stack);
         d.innerHTML = `<div class="disc">${p.seat}${i === state.button && !S.btnPending ? '<span class="dealer">D</span>' : ''}${S.btnPending && i === S.button ? '<span class="dealer" style="background:var(--gold)">D</span>' : ''}</div><div class="tag${p.allIn ? ' ai' : ''}">${tag}</div>`;
@@ -669,7 +688,7 @@ function drawSide() {
      <button class="raise" id="aR" ${L.canRaise ? '' : 'disabled'}>${r} amount…</button>
      <button class="ai" id="aA">All-in${p.stack != null ? `<small>${fmt(L.cap)}</small>` : ''}</button></div>
    </div>
-   <div class="row2"><button id="un" ${hist.length ? '' : 'disabled'}>Undo</button>${S.mode === 'cash' ? `<button id="stB" class="strad" aria-pressed="${!!S.cash.straddle}">Straddle ${S.cash.straddle ? 'ON' : 'off'}<br><span class="num">${fmt(2 * S.cash.bb)}${S.cash.straddle !== !!s.cfg.straddle ? ' · next hand' : ''}</span></button>` : ''}<button id="nh">New hand</button></div>
+   <div class="row2"><button id="un" ${hist.length ? '' : 'disabled'}>Undo</button>${S.mode === 'cash' ? (() => { const st = S.cash.straddle === true ? 'utg' : (S.cash.straddle || 'off'); const cs = s.cfg.straddle === true ? 'utg' : (s.cfg.straddle || 'off'); return `<button id="stB" class="strad" aria-pressed="${st !== 'off'}">Straddle: ${{ off: 'Off', utg: 'UTG', button: 'Button' }[st]}<br><span class="num">${st === 'off' ? 'tap for UTG' : fmt(2 * S.cash.bb)}${st !== cs ? ' · next hand' : ''}</span></button>`; })() : ''}<button id="nh">New hand</button></div>
    <div class="sub" style="margin-top:8px">Tap a seat to deal it out or in. Double-tap a seat to give it the button.</div>
    ${s.shortNote ? `<div class="note">${s.shortNote}.</div>` : ''}
    <details class="log"><summary>Hand log</summary>${s.log.slice(-14).join('<br>')}</details></div>`;
@@ -716,7 +735,7 @@ else {
     save();
     render();
 } }
-function toggleStraddle() { S.cash.straddle = !S.cash.straddle; if (fresh())
+function toggleStraddle() { const cur = S.cash.straddle === true ? 'utg' : (S.cash.straddle || 'off'); S.cash.straddle = { off: 'utg', utg: 'button', button: 'off' }[cur]; if (fresh())
     startHand();
 else {
     save();
@@ -819,7 +838,7 @@ function drawSetup() {
     ${cash ? `<label class="f">Round bets to<input type="number" inputmode="decimal" id="sRt" value="${(_a = m.roundTo) !== null && _a !== void 0 ? _a : 5}"></label>` : ''}
     <label class="f">Seats at table<select id="sN">${[2, 3, 4, 5, 6, 7, 8, 9, 10].map(k => `<option ${k === draft.seats ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
    </div>
-   ${cash ? `<label class="chk"><input type="checkbox" id="sSt" ${m.straddle ? 'checked' : ''}> UTG straddle (2x big blind)</label>
+   ${cash ? `<label class="f" style="max-width:320px">Straddle (2x big blind)<select id="sSt">${[['off', 'Off'], ['utg', 'UTG'], ['button', 'Button']].map(([v, l]) => `<option value="${v}" ${(m.straddle === true ? 'utg' : (m.straddle || 'off')) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
    <label class="chk"><input type="checkbox" id="s5" ${m.fiveX ? 'checked' : ''}> First preflop raise can go to 5x the big blind</label>
    <label class="f" style="max-width:320px">Each limper after the first adds<input type="number" inputmode="decimal" id="sLa" value="${(_b = m.limpAdd) !== null && _b !== void 0 ? _b : 5}"></label>` : ''}
    <h3>Seats</h3><div class="sub">Tap a seat to sit it out or back in. Tap D to give it the button. Stacks are optional; enter them to get one-tap all-ins.</div>
@@ -838,7 +857,7 @@ function drawSetup() {
             m.ante = +$('sAn').value || 0;
         if (cash) {
             m.roundTo = +$('sRt').value || 0;
-            m.straddle = $('sSt').checked;
+            m.straddle = $('sSt').value;
             m.fiveX = $('s5').checked;
             m.limpAdd = +$('sLa').value || 0;
         }

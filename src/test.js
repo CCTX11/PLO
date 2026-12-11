@@ -45,4 +45,6 @@ s=newHand({...base,fiveX:true,roundTo:5});s=act(s,'raise',15);s=act(s,'call');eq
 s=newHand({...base,fiveX:false,roundTo:5,seats:3,sb:1,bb:2});s=act(s,'call');s=act(s,'call');s=act(s,'call');s=act(s,'raise',10);eq(limits(s).maxTo,40,'pot 6+10, bet 10 -> 36 rounds up to 40');
 s=newHand({...base,seats:4,sb:1,bb:2,stacks:[null,null,null,15]});s=act(s,'allin');s=act(s,'raise',50);
 eq(livePots(s).map(p=>[p.amt,p.elig.length,!!p.open]),[[33,4,false],[35,3,true]],'live pots split only at all-in');
+s=newHand({...base,straddle:'button'});eq(s.toAct,3,'btn straddle: UTG first');eq(s.players[0].bet,6,'button posts 6');
+s=act(s,'call');s=act(s,'call');eq(s.toAct,5,'CO');s=act(s,'call');eq(s.toAct,1,'then SB');s=act(s,'call');eq(s.toAct,2,'then BB');s=act(s,'call');eq(s.toAct,0,'button last');s=act(s,'call');eq(s.street,1,'flop after button checks');
 console.log(fails?fails+' FAILED':'ALL PASS');
