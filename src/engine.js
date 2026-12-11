@@ -1,6 +1,6 @@
 /* ===== PLO engine (pure) ===== */
-const R=x=>Math.round(x*100)/100;
-const clone=o=>JSON.parse(JSON.stringify(o));
+var R=x=>Math.round(x*100)/100;
+var clone=o=>JSON.parse(JSON.stringify(o));
 function order(s,from){ // seats clockwise starting after `from`
   const n=s.players.length,out=[];for(let i=1;i<=n;i++)out.push((from+i)%n);return out;}
 function nextWhere(s,from,f){for(const i of order(s,from)){if(f(s.players[i]))return i}return -1}

@@ -199,10 +199,10 @@ header{border-bottom-color:var(--gold2)}
 </div></div>
 <div class="sheet" id="setup"><div id="setupBody"></div></div>
 <script>window.onerror=function(m,s,l,c){var d=document.getElementById('errbox');if(!d){d=document.createElement('div');d.id='errbox';d.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#b71c1c;color:#fff;font:16px/1.4 sans-serif;padding:12px;border-radius:10px';document.body.appendChild(d)}d.textContent+='Error: '+m+' (line '+l+':'+c+') ';};</script>
-<script>{
+<script>
 /* ===== PLO engine (pure) ===== */
-const R = x => Math.round(x * 100) / 100;
-const clone = o => JSON.parse(JSON.stringify(o));
+var R = x => Math.round(x * 100) / 100;
+var clone = o => JSON.parse(JSON.stringify(o));
 function order(s, from) {
     const n = s.players.length, out = [];
     for (let i = 1; i <= n; i++)
@@ -460,11 +460,11 @@ function payouts(s, picks) {
 }
 function quickMax(potAll, cur, own) { return R(cur + potAll + (cur - own)); }
 /* ===== UI ===== */
-const $ = id => document.getElementById(id);
-const KEY = 'plo-dealer-v1';
-const DEF = { mode: 'cash', game: 'PLO', tab: 'hand', seats: 9, button: 0, out: [], stacks: [],
+var $ = id => document.getElementById(id);
+var KEY = 'plo-dealer-v1';
+var DEF = { mode: 'cash', game: 'PLO', tab: 'hand', seats: 9, button: 0, out: [], stacks: [],
     cash: { sb: 1, bb: 3, straddle: false, fiveX: true, limpAdd: 5, unit: 1 }, tour: { sb: 500, bb: 1000, ante: 1000, unit: 100 } };
-let S, state, hist = [], picks = [], entry = '', padAllIn = false;
+var S, state, hist = [], picks = [], entry = '', padAllIn = false;
 try {
     S = Object.assign(clone(DEF), JSON.parse(localStorage.getItem(KEY) || '{}'));
 }
@@ -483,9 +483,9 @@ function cfg() {
     return { mode: S.mode, game: S.game, seats: S.seats, button: S.button, out: S.out.slice(0, S.seats), stacks: S.stacks.slice(0, S.seats),
         sb: +m.sb, bb: +m.bb, ante: S.mode === 'tour' ? +m.ante : 0, straddle: S.mode === 'cash' && m.straddle, fiveX: S.mode === 'cash' && m.fiveX, limpAdd: +((_a = m.limpAdd) !== null && _a !== void 0 ? _a : 5), unit: +m.unit || 1 };
 }
-const fmt = x => { if (x == null || !isFinite(x))
+var fmt = x => { if (x == null || !isFinite(x))
     return '–'; const t = (+x).toLocaleString(undefined, { maximumFractionDigits: 2 }); return S.mode === 'cash' ? '$' + t : t; };
-const bbs = x => S.mode === 'tour' && state ? (' · ' + (x / state.cfg.bb).toFixed(1) + ' BB') : '';
+var bbs = x => S.mode === 'tour' && state ? (' · ' + (x / state.cfg.bb).toFixed(1) + ' BB') : '';
 function startHand() { state = newHand(cfg()); hist = []; picks = []; save(); render(); }
 function nextHand() {
     const n = S.seats;
@@ -737,7 +737,7 @@ function quick() {
 }
 document.querySelectorAll('#quickView input').forEach(i => i.oninput = quick);
 /* ---- setup ---- */
-let draft;
+var draft;
 function openSetup() { draft = clone(S); $('setup').classList.add('on'); drawSetup(); }
 function drawSetup() {
     var _a;
@@ -802,4 +802,4 @@ else {
     delete S._picks;
     startHand();
 }
-}</script><script>if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch(function(){})}</script></body></html>
+</script><script>if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch(function(){})}</script></body></html>

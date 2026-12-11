@@ -1,16 +1,16 @@
 /* ===== UI ===== */
-const $=id=>document.getElementById(id);
-const KEY='plo-dealer-v1';
-const DEF={mode:'cash',game:'PLO',tab:'hand',seats:9,button:0,out:[],stacks:[],
+var $=id=>document.getElementById(id);
+var KEY='plo-dealer-v1';
+var DEF={mode:'cash',game:'PLO',tab:'hand',seats:9,button:0,out:[],stacks:[],
   cash:{sb:1,bb:3,straddle:false,fiveX:true,limpAdd:5,unit:1},tour:{sb:500,bb:1000,ante:1000,unit:100}};
-let S,state,hist=[],picks=[],entry='',padAllIn=false;
+var S,state,hist=[],picks=[],entry='',padAllIn=false;
 try{S=Object.assign(clone(DEF),JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){S=clone(DEF)}
 if(S.cash.limpAdd==null)S.cash.limpAdd=5;
 function save(){try{localStorage.setItem(KEY,JSON.stringify({...S,_state:state,_hist:hist.slice(-40),_picks:picks}))}catch(e){}}
 function cfg(){const m=S[S.mode];return{mode:S.mode,game:S.game,seats:S.seats,button:S.button,out:S.out.slice(0,S.seats),stacks:S.stacks.slice(0,S.seats),
   sb:+m.sb,bb:+m.bb,ante:S.mode==='tour'?+m.ante:0,straddle:S.mode==='cash'&&m.straddle,fiveX:S.mode==='cash'&&m.fiveX,limpAdd:+(m.limpAdd??5),unit:+m.unit||1}}
-const fmt=x=>{if(x==null||!isFinite(x))return'–';const t=(+x).toLocaleString(undefined,{maximumFractionDigits:2});return S.mode==='cash'?'$'+t:t};
-const bbs=x=>S.mode==='tour'&&state?(' · '+(x/state.cfg.bb).toFixed(1)+' BB'):'';
+var fmt=x=>{if(x==null||!isFinite(x))return'–';const t=(+x).toLocaleString(undefined,{maximumFractionDigits:2});return S.mode==='cash'?'$'+t:t};
+var bbs=x=>S.mode==='tour'&&state?(' · '+(x/state.cfg.bb).toFixed(1)+' BB'):'';
 function startHand(){state=newHand(cfg());hist=[];picks=[];save();render()}
 function nextHand(){const n=S.seats;let b=(state&&state.button!=null?state.button:S.button);
   for(let i=1;i<=n;i++){const k=(b+i)%n;if(!S.out[k]){b=k;break}}S.button=b;
@@ -149,7 +149,7 @@ function quick(){
     $('hSub').textContent=`Each high: ${a.map(fmt).join(', ')}. Each low: ${b.map(fmt).join(', ')}. Odd chip goes to the high half.`}}
 document.querySelectorAll('#quickView input').forEach(i=>i.oninput=quick);
 /* ---- setup ---- */
-let draft;
+var draft;
 function openSetup(){draft=clone(S);$('setup').classList.add('on');drawSetup()}
 function drawSetup(){
   const m=draft[draft.mode],cash=draft.mode==='cash';
