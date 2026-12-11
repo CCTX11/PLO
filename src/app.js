@@ -37,6 +37,12 @@ function drawTable(){
   const t=$('table'),n=state.players.length,gap=28;
   t.querySelectorAll('.seat,.bet').forEach(e=>e.remove());
   $('potV').textContent=fmt(pot(state));
+  const anyAI=state.players.some(p=>p.inHand&&!p.folded&&p.allIn);let pl=$('potList');
+  if(!pl){pl=document.createElement('div');pl.id='potList';pl.className='potlist';document.querySelector('.center').appendChild(pl)}
+  if(anyAI&&!state.showdown){const P=livePots(state);
+    pl.innerHTML=P.map((pt,k)=>`<div><b>${k===0?'Main':'Side '+k}</b> <span class="num">${fmt(pt.amt)}</span> <span class="el">seats ${pt.elig.map(i=>state.players[i].seat).join(', ')}</span></div>`).join('');
+  }else pl.innerHTML='';
+  document.querySelector('.center').classList.toggle('hasp',!!pl.innerHTML);document.querySelector('.feltlogo').style.display=pl.innerHTML?'none':'';
   $('street').textContent=state.done?(state.showdown?'Showdown':'Hand over'):['Preflop','Flop','Turn','River'][state.street];
   state.players.forEach((p,i)=>{
     const a=(90+gap+i*(360-2*gap)/(n-1))*Math.PI/180,x=50+45*Math.cos(a),y=50+44*Math.sin(a);

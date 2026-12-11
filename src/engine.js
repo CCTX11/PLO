@@ -113,3 +113,14 @@ function payouts(s,picks){ // picks[k]={hi:[idx],lo:[idx]}
   if(returned)tot[returned.seat]=R((tot[returned.seat]||0)+returned.amt);
   return{tot,detail,returned}}
 function quickMax(potAll,cur,own){return R(cur+potAll+(cur-own))}
+function livePots(s){ // during betting: split only at all-in levels
+  const ps=s.players,live=ps.filter(p=>p.inHand&&!p.folded);
+  const levels=[...new Set(live.filter(p=>p.allIn).map(p=>p.total))].sort((a,b)=>a-b);
+  const out=[];let prev=0;
+  for(const L of levels){
+    const amt=R(ps.reduce((a,p)=>a+Math.max(0,Math.min(p.total,L)-Math.min(p.total,prev)),0));
+    const elig=live.filter(p=>p.total>=L||!p.allIn).map(p=>ps.indexOf(p));
+    if(amt>0)out.push({amt,elig});prev=L}
+  const rest=R(ps.reduce((a,p)=>a+Math.max(0,p.total-prev),0));
+  if(rest>0)out.push({amt:rest,elig:live.filter(p=>!p.allIn).map(p=>ps.indexOf(p)),open:true});
+  return out}

@@ -147,6 +147,9 @@ header{border-bottom-color:var(--gold2)}
 .feltlogo{position:absolute;left:32%;width:36%;bottom:14%;opacity:.3;pointer-events:none}
 @media(max-width:899px){.club{height:22px}header{padding:8px 8px}header>*{margin:3px}.seg button{padding:8px 9px;font-size:16px}#setupBtn{padding:0 10px}}
 .sizes{grid-template-columns:repeat(2,minmax(0,1fr))}
+.center.hasp{top:44%}.center.hasp #street{display:none}
+.potlist{margin-top:6px;font-size:max(13px,min(2vw,17px));line-height:1.25;text-align:left;white-space:nowrap}
+.potlist div{background:rgba(0,0,0,.35);border-radius:8px;padding:2px 8px;margin-top:3px}.potlist b{color:var(--gold)}.potlist .num{font-size:1.15em}.potlist .el{color:var(--dim)}.potlist .un b,.potlist .un{color:var(--dim)}
 [hidden]{display:none!important}
 @media(max-width:600px){header h1{display:none}header{padding:8px 10px}.seg button{padding:8px 10px}#setupBtn{margin-left:auto}main{padding:6px 10px 16px}.acts{grid-template-columns:repeat(6,minmax(0,1fr))}.acts button{min-height:60px;font-size:15px}}
 @media(prefers-reduced-motion:no-preference){.seat.act .disc{animation:p 1.6s ease-in-out infinite}@keyframes p{50%{box-shadow:0 0 0 7px rgba(242,193,78,.15),0 0 24px rgba(242,193,78,.7)}}}
@@ -468,6 +471,23 @@ function payouts(s, picks) {
     return { tot, detail, returned };
 }
 function quickMax(potAll, cur, own) { return R(cur + potAll + (cur - own)); }
+function livePots(s) {
+    const ps = s.players, live = ps.filter(p => p.inHand && !p.folded);
+    const levels = [...new Set(live.filter(p => p.allIn).map(p => p.total))].sort((a, b) => a - b);
+    const out = [];
+    let prev = 0;
+    for (const L of levels) {
+        const amt = R(ps.reduce((a, p) => a + Math.max(0, Math.min(p.total, L) - Math.min(p.total, prev)), 0));
+        const elig = live.filter(p => p.total >= L || !p.allIn).map(p => ps.indexOf(p));
+        if (amt > 0)
+            out.push({ amt, elig });
+        prev = L;
+    }
+    const rest = R(ps.reduce((a, p) => a + Math.max(0, p.total - prev), 0));
+    if (rest > 0)
+        out.push({ amt: rest, elig: live.filter(p => !p.allIn).map(p => ps.indexOf(p)), open: true });
+    return out;
+}
 /* ===== UI ===== */
 var $ = id => document.getElementById(id);
 var KEY = 'plo-dealer-v1';
@@ -567,6 +587,22 @@ function drawTable() {
     const t = $('table'), n = state.players.length, gap = 28;
     t.querySelectorAll('.seat,.bet').forEach(e => e.remove());
     $('potV').textContent = fmt(pot(state));
+    const anyAI = state.players.some(p => p.inHand && !p.folded && p.allIn);
+    let pl = $('potList');
+    if (!pl) {
+        pl = document.createElement('div');
+        pl.id = 'potList';
+        pl.className = 'potlist';
+        document.querySelector('.center').appendChild(pl);
+    }
+    if (anyAI && !state.showdown) {
+        const P = livePots(state);
+        pl.innerHTML = P.map((pt, k) => `<div><b>${k === 0 ? 'Main' : 'Side ' + k}</b> <span class="num">${fmt(pt.amt)}</span> <span class="el">seats ${pt.elig.map(i => state.players[i].seat).join(', ')}</span></div>`).join('');
+    }
+    else
+        pl.innerHTML = '';
+    document.querySelector('.center').classList.toggle('hasp', !!pl.innerHTML);
+    document.querySelector('.feltlogo').style.display = pl.innerHTML ? 'none' : '';
     $('street').textContent = state.done ? (state.showdown ? 'Showdown' : 'Hand over') : ['Preflop', 'Flop', 'Turn', 'River'][state.street];
     state.players.forEach((p, i) => {
         const a = (90 + gap + i * (360 - 2 * gap) / (n - 1)) * Math.PI / 180, x = 50 + 45 * Math.cos(a), y = 50 + 44 * Math.sin(a);
