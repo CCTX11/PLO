@@ -59,7 +59,7 @@ function drawTable(){
     d.onclick=()=>seatTap(i);
     t.appendChild(d);
     if(p.bet>0){const b=document.createElement('div');b.className='bet num';b.textContent=fmt(p.bet);
-      b.style.left=(50+28*Math.cos(a))+'%';b.style.top=(50+26*Math.sin(a))+'%';t.appendChild(b)}
+      b.style.left=(50+34*Math.cos(a))+'%';b.style.top=(50+(Math.sin(a)<0?31:25)*Math.sin(a))+'%';t.appendChild(b)}
   })}
 function drawSide(){
   const el=$('side'),s=state;

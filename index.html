@@ -41,7 +41,7 @@ main{display:grid;grid-gap:12px;gap:12px;padding:8px 16px 20px;max-width:1240px;
 .felt{position:absolute;top:9%;bottom:9%;left:7%;right:7%;border-radius:999px;background:radial-gradient(ellipse at 50% 40%,var(--felt),var(--felt2) 75%);box-shadow:0 0 0 10px var(--rail),0 0 0 12px #3a2c20,inset 0 2px 20px rgba(0,0,0,.5)}
 .center{position:absolute;left:50%;top:47%;transform:translate(-50%,-50%);text-align:center}
 .center .lbl{font-size:13px;color:var(--dim);font-weight:600}
-.center .pot{font-size:max(34px,min(8vw,60px));line-height:1}
+.center .pot{font-size:max(34px,min(7vw,54px));line-height:1}
 .seat{position:absolute;transform:translate(-50%,-50%);width:max(52px,min(12vw,76px));text-align:center;background:none;padding:4px 0;border-radius:12px}
 .seat.out .tag{color:#6b7a73}.seat.outnext .disc{border-style:dashed;opacity:.55}.seat.outnext .tag{color:var(--hot)}
 .row2 .strad{line-height:1.1}.row2 .strad[aria-pressed=true]{background:var(--acc);color:#1b1505;border-color:var(--acc)}
@@ -630,8 +630,8 @@ function drawTable() {
             const b = document.createElement('div');
             b.className = 'bet num';
             b.textContent = fmt(p.bet);
-            b.style.left = (50 + 28 * Math.cos(a)) + '%';
-            b.style.top = (50 + 26 * Math.sin(a)) + '%';
+            b.style.left = (50 + 34 * Math.cos(a)) + '%';
+            b.style.top = (50 + (Math.sin(a) < 0 ? 31 : 25) * Math.sin(a)) + '%';
             t.appendChild(b);
         }
     });
