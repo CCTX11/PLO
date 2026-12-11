@@ -41,6 +41,8 @@ function limits(s){
   const others=s.players.filter((q,i)=>i!==s.toAct&&q.inHand&&!q.folded&&!q.allIn).length;
   let canRaise=p.seen!==s.raiseId&&cap>s.currentBet&&others>0;
   // facing a raise that cannot be re-raised by anyone else still lets them call only
+  const rt=+c.roundTo||0;
+  if(rt>0){maxTo=R(Math.round(maxTo/rt)*rt);minTo=R(Math.ceil(minTo/rt)*rt);if(maxTo<minTo)maxTo=minTo}
   if(minTo>cap)minTo=cap; if(maxTo>cap)maxTo=cap;
   return{toCall,minTo,maxTo,canRaise,cap,fiveX,isBet:s.currentBet===0,potNow:pot(s)}}
 function act(s0,type,to){

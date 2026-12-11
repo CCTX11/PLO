@@ -40,4 +40,6 @@ s=act(s,'raise',10);s=act(s,'call');s=act(s,'allin');// bb all-in 13 short raise
 eq(s.toAct,0,'back to opener');eq(limits(s).canRaise,false,'cannot re-raise after short all-in');eq(limits(s).toCall,3,'call 3');
 s=newHand({...base,fiveX:true});s=act(s,'call');eq(limits(s).maxTo,15,'1 limper 15');s=act(s,'call');eq(limits(s).maxTo,20,'2 limpers 20');s=act(s,'call');eq(limits(s).maxTo,25,'3 limpers 25');
 s=act(s,'raise',25);eq(limits(s).maxTo,25+(1+3+9+25)+24,'reraise after 5x open normal math');
+s=newHand({...base,fiveX:false,roundTo:5});eq([limits(s).minTo,limits(s).maxTo],[10,10],'rounded open 1/3');
+s=newHand({...base,fiveX:true,roundTo:5});s=act(s,'raise',15);s=act(s,'call');eq(limits(s).maxTo,65,'64 rounds to 65');eq(limits(s).minTo,30,'27 rounds up to 30');
 console.log(fails?fails+' FAILED':'ALL PASS');

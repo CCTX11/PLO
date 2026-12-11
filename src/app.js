@@ -2,18 +2,18 @@
 var $=id=>document.getElementById(id);
 var KEY='plo-dealer-v1';
 var DEF={mode:'cash',game:'PLO',tab:'hand',seats:9,button:0,out:[],stacks:[],
-  cash:{sb:1,bb:3,straddle:false,fiveX:true,limpAdd:5,unit:1},tour:{sb:500,bb:1000,ante:1000,unit:100}};
+  cash:{sb:1,bb:3,straddle:false,fiveX:true,limpAdd:5,unit:1,roundTo:5},tour:{sb:500,bb:1000,ante:1000,unit:100}};
 var S,state,hist=[],picks=[],entry='',padAllIn=false;
 try{S=Object.assign(clone(DEF),JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){S=clone(DEF)}
-if(S.cash.limpAdd==null)S.cash.limpAdd=5;
+if(S.cash.limpAdd==null)S.cash.limpAdd=5;if(S.cash.roundTo==null)S.cash.roundTo=5;
 function save(){try{localStorage.setItem(KEY,JSON.stringify({...S,_state:state,_hist:hist.slice(-40),_picks:picks}))}catch(e){}}
 function cfg(){const m=S[S.mode];return{mode:S.mode,game:S.game,seats:S.seats,button:S.button,out:S.out.slice(0,S.seats),stacks:S.stacks.slice(0,S.seats),
-  sb:+m.sb,bb:+m.bb,ante:S.mode==='tour'?+m.ante:0,straddle:S.mode==='cash'&&m.straddle,fiveX:S.mode==='cash'&&m.fiveX,limpAdd:+(m.limpAdd??5),unit:+m.unit||1}}
+  sb:+m.sb,bb:+m.bb,ante:S.mode==='tour'?+m.ante:0,straddle:S.mode==='cash'&&m.straddle,fiveX:S.mode==='cash'&&m.fiveX,limpAdd:+(m.limpAdd??5),unit:+m.unit||1,roundTo:S.mode==='cash'?+(m.roundTo??5):+m.unit||0}}
 var fmt=x=>{if(x==null||!isFinite(x))return'–';const t=(+x).toLocaleString(undefined,{maximumFractionDigits:2});return S.mode==='cash'?'$'+t:t};
 var bbs=x=>S.mode==='tour'&&state?(' · '+(x/state.cfg.bb).toFixed(1)+' BB'):'';
 function startHand(){state=newHand(cfg());hist=[];picks=[];save();render()}
 function nextHand(){const n=S.seats;let b=(state&&state.button!=null?state.button:S.button);
-  for(let i=1;i<=n;i++){const k=(b+i)%n;if(!S.out[k]){b=k;break}}S.button=b;
+  if(S.btnPending){b=S.button;S.btnPending=false}else{for(let i=1;i<=n;i++){const k=(b+i)%n;if(!S.out[k]){b=k;break}}}S.button=b;
   // carry stacks forward if known
   if(state&&state.players.some(p=>p.stack!=null)){const pay=state.showdown?payouts(state,picks).tot:{};
     state.players.forEach((p,i)=>{if(p.stack!=null){let st=p.stack+(pay[i]||0);if(state.winner===i)st+=pot(state);S.stacks[i]=R(st)}})}
@@ -29,7 +29,7 @@ function render(){
   $('handView').hidden=S.tab!=='hand';$('quickView').hidden=S.tab!=='quick';
   const c=state.cfg;
   $('stakes').innerHTML=S.mode==='cash'
-    ?`<span><b>${fmt(c.sb)}/${fmt(c.bb)}</b> cash</span>${c.straddle?'<span>Straddle on</span>':''}${c.fiveX?`<span>5x open, +${fmt(c.limpAdd)}/limper</span>`:''}<span>${S.game}</span>`
+    ?`<span><b>${fmt(c.sb)}/${fmt(c.bb)}</b> cash</span>${c.straddle?'<span>Straddle on</span>':''}${c.fiveX?`<span>5x open, +${fmt(c.limpAdd)}/limper</span>`:''}${c.roundTo>1?`<span>Bets round to ${fmt(c.roundTo)}</span>`:''}<span>${S.game}</span>`
     :`<span class="modebadge">Tournament</span><span>Blinds <b>${fmt(c.sb)}/${fmt(c.bb)}</b></span><span>BB ante <b>${fmt(c.ante)}</b></span><span>${S.game}</span>`;
   if(S.tab==='quick'){quick();return}
   drawTable();drawSide()}
@@ -46,9 +46,9 @@ function drawTable(){
     d.style.left=x+'%';d.style.top=y+'%';
     let tag=outNext?'out next hand':!p.inHand?'dealt out':p.folded?'fold':p.allIn?'ALL-IN':i===state.sbSeat?'SB':i===state.bbSeat?'BB':i===state.straddleSeat?'STR':'';
     if(p.stack!=null&&p.inHand&&!p.folded&&!p.allIn)tag=(tag?tag+' · ':'')+fmt(p.stack);
-    d.innerHTML=`<div class="disc">${p.seat}${i===state.button?'<span class="dealer">D</span>':''}</div><div class="tag${p.allIn?' ai':''}">${tag}</div>`;
+    d.innerHTML=`<div class="disc">${p.seat}${i===state.button&&!S.btnPending?'<span class="dealer">D</span>':''}${S.btnPending&&i===S.button?'<span class="dealer" style="background:var(--gold)">D</span>':''}</div><div class="tag${p.allIn?' ai':''}">${tag}</div>`;
     d.setAttribute('aria-label',`Seat ${p.seat}: tap to deal ${S.out[i]?'in':'out'}`);
-    d.onclick=()=>toggleOut(i);
+    d.onclick=()=>seatTap(i);
     t.appendChild(d);
     if(p.bet>0){const b=document.createElement('div');b.className='bet num';b.textContent=fmt(p.bet);
       b.style.left=(50+28*Math.cos(a))+'%';b.style.top=(50+26*Math.sin(a))+'%';t.appendChild(b)}
@@ -76,7 +76,7 @@ function drawSide(){
     <button class="raise" id="aR" ${L.canRaise?'':'disabled'} style="grid-column:span 6">${r} amount…</button>
    </div>
    <div class="row2"><button id="un" ${hist.length?'':'disabled'}>Undo</button>${S.mode==='cash'?`<button id="stB" class="strad" aria-pressed="${!!S.cash.straddle}">Straddle ${S.cash.straddle?'ON':'off'}<br><span class="num">${fmt(2*S.cash.bb)}${S.cash.straddle!==!!s.cfg.straddle?' · next hand':''}</span></button>`:''}<button id="nh">New hand</button></div>
-   <div class="sub" style="margin-top:8px">Tap a seat on the table to deal it out or back in.</div>
+   <div class="sub" style="margin-top:8px">Tap a seat to deal it out or in. Double-tap a seat to give it the button.</div>
    ${s.shortNote?`<div class="note">${s.shortNote}.</div>`:''}
    <details class="log"><summary>Hand log</summary>${s.log.slice(-14).join('<br>')}</details></div>`;
   $('aF').onclick=()=>doAct('fold');$('aC').onclick=()=>doAct(shortAI?'allin':'call');
@@ -85,6 +85,10 @@ function drawSide(){
   if($('stB'))$('stB').onclick=toggleStraddle;
 }
 function fresh(){return hist.length===0&&!state.done}
+var tapT=null,tapI=-1;
+function seatTap(i){if(tapT&&tapI===i){clearTimeout(tapT);tapT=null;tapI=-1;moveButton(i);return}
+  if(tapT)clearTimeout(tapT);tapI=i;tapT=setTimeout(()=>{tapT=null;tapI=-1;toggleOut(i)},320)}
+function moveButton(i){S.button=i;S.btnPending=true;if(fresh()){S.btnPending=false;startHand()}else{save();render()}}
 function toggleOut(i){S.out[i]=!S.out[i];if(fresh())startHand();else{save();render()}}
 function toggleStraddle(){S.cash.straddle=!S.cash.straddle;if(fresh())startHand();else{save();render()}}
 function confirmInline(id){const b=$(id);if(b.dataset.sure){return true}b.dataset.sure=1;b.textContent='Tap again to deal next hand';setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent='New hand'}},2500);return false}
@@ -159,6 +163,7 @@ function drawSetup(){
     <label class="f">Big blind<input type="number" inputmode="decimal" id="sBb" value="${m.bb}"></label>
     ${cash?'':`<label class="f">Big blind ante<input type="number" inputmode="decimal" id="sAn" value="${m.ante}"></label>`}
     <label class="f">Smallest chip in play<input type="number" inputmode="decimal" id="sU" value="${m.unit}"></label>
+    ${cash?`<label class="f">Round bets to<input type="number" inputmode="decimal" id="sRt" value="${m.roundTo??5}"></label>`:''}
     <label class="f">Seats at table<select id="sN">${[2,3,4,5,6,7,8,9,10].map(k=>`<option ${k===draft.seats?'selected':''}>${k}</option>`).join('')}</select></label>
    </div>
    ${cash?`<label class="chk"><input type="checkbox" id="sSt" ${m.straddle?'checked':''}> UTG straddle (2x big blind)</label>
@@ -170,7 +175,7 @@ function drawSetup(){
      <input type="number" inputmode="decimal" placeholder="Stack" data-s="${i}" value="${draft.stacks[i]??''}"></div>`).join('')}</div>
    <button class="primary" id="sOK">Save and deal a new hand</button><div class="row2"><button id="sX">Cancel</button><button id="sClr">Clear stacks</button></div>`;
   const B=$('setupBody'),rd=()=>{m.sb=+$('sSb').value;m.bb=+$('sBb').value;m.unit=+$('sU').value||1;if(!cash)m.ante=+$('sAn').value||0;
-    if(cash){m.straddle=$('sSt').checked;m.fiveX=$('s5').checked;m.limpAdd=+$('sLa').value||0}
+    if(cash){m.roundTo=+$('sRt').value||0;m.straddle=$('sSt').checked;m.fiveX=$('s5').checked;m.limpAdd=+$('sLa').value||0}
     B.querySelectorAll('[data-s]').forEach(x=>{draft.stacks[+x.dataset.s]=x.value===''?null:+x.value})};
   B.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{rd();const [a,c]=b.dataset.p.split(',').map(Number);m.sb=a;m.bb=c;m.unit=1;drawSetup()});
   B.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{rd();const i=+b.dataset.o;draft.out[i]=!draft.out[i];drawSetup()});
