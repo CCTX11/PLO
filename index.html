@@ -289,7 +289,7 @@ function newHand(cfg) {
     if (cfg.mode === 'cash' && stype === 'button' && live > 3) {
         put(s.players[btn], cfg.bb * 2);
         big = cfg.bb * 2;
-        last = bb;
+        last = btn;
         s.straddleSeat = btn;
         s.btnStr = true;
     }
@@ -384,7 +384,7 @@ function advance(s, from) {
         s.toAct = -1;
         return s;
     }
-    const nx = (s.street === 0 && s.btnStr) ? nextBtnStr(s, from) : nextWhere(s, from, p => needs(s, p));
+    const nx = nextWhere(s, from, p => needs(s, p));
     if (nx >= 0) {
         s.toAct = nx;
         return s;
@@ -498,17 +498,6 @@ function livePots(s) {
     if (rest > 0)
         out.push({ amt: rest, elig: live.filter(p => !p.allIn).map(p => ps.indexOf(p)), open: true });
     return out;
-}
-function nextBtnStr(s, from) {
-    const L = order(s, s.bbSeat).filter(i => i !== s.button);
-    L.push(s.button);
-    const k = L.indexOf(from), n = L.length;
-    for (let j = 1; j <= n; j++) {
-        const i = L[(k + j) % n];
-        if (needs(s, s.players[i]))
-            return i;
-    }
-    return -1;
 }
 /* ===== UI ===== */
 var $ = id => document.getElementById(id);

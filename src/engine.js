@@ -26,7 +26,7 @@ function newHand(cfg){
   if(cfg.mode==='tour'&&cfg.ante>0){const p=s.players[bb];let a=cfg.ante;if(p.stack!=null){a=Math.min(a,p.stack);p.stack=R(p.stack-a);if(p.stack<=0)p.allIn=true}p.total=R(p.total+a);s.antePaid=a}
   const stype=cfg.straddle===true?'utg':(cfg.straddle||'off');
   if(cfg.mode==='cash'&&stype==='utg'&&live>2){const st=nextWhere(s,bb,inH);if(st!==btn||live>3){put(s.players[st],cfg.bb*2);big=cfg.bb*2;last=st;s.straddleSeat=st}}
-  if(cfg.mode==='cash'&&stype==='button'&&live>3){put(s.players[btn],cfg.bb*2);big=cfg.bb*2;last=bb;s.straddleSeat=btn;s.btnStr=true}
+  if(cfg.mode==='cash'&&stype==='button'&&live>3){put(s.players[btn],cfg.bb*2);big=cfg.bb*2;last=btn;s.straddleSeat=btn;s.btnStr=true}
   s.currentBet=big;s.lastRaise=big;s.big=big;
   s.toAct=nextWhere(s,last,p=>p.inHand&&!p.folded&&!p.allIn);
   s.log.push('New hand');
@@ -70,7 +70,7 @@ function act(s0,type,to){
 function advance(s,from){
   const alive=s.players.filter(p=>p.inHand&&!p.folded);
   if(alive.length===1){s.done=true;s.winner=s.players.indexOf(alive[0]);s.toAct=-1;return s}
-  const nx=(s.street===0&&s.btnStr)?nextBtnStr(s,from):nextWhere(s,from,p=>needs(s,p));
+  const nx=nextWhere(s,from,p=>needs(s,p));
   if(nx>=0){s.toAct=nx;return s}
   const canBet=alive.filter(p=>!p.allIn).length;
   if(s.street===3||canBet<=1){s.showdown=true;s.done=true;s.toAct=-1;s.runout=s.street<3;return s}
@@ -127,7 +127,3 @@ function livePots(s){ // during betting: split only at all-in levels
   if(rest>0)out.push({amt:rest,elig:live.filter(p=>!p.allIn).map(p=>ps.indexOf(p)),open:true});
   return out}
 
-function nextBtnStr(s,from){ // preflop order with a button straddle: UTG..CO, SB, BB, then button last
-  const L=order(s,s.bbSeat).filter(i=>i!==s.button);L.push(s.button);
-  const k=L.indexOf(from),n=L.length;
-  for(let j=1;j<=n;j++){const i=L[(k+j)%n];if(needs(s,s.players[i]))return i}return -1}
