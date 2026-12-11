@@ -1,0 +1,187 @@
+/* ===== UI ===== */
+const $=id=>document.getElementById(id);
+const KEY='plo-dealer-v1';
+const DEF={mode:'cash',game:'PLO',tab:'hand',seats:9,button:0,out:[],stacks:[],
+  cash:{sb:1,bb:3,straddle:false,fiveX:true,limpAdd:5,unit:1},tour:{sb:500,bb:1000,ante:1000,unit:100}};
+let S,state,hist=[],picks=[],entry='',padAllIn=false;
+try{S=Object.assign(clone(DEF),JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){S=clone(DEF)}
+if(S.cash.limpAdd==null)S.cash.limpAdd=5;
+function save(){try{localStorage.setItem(KEY,JSON.stringify({...S,_state:state,_hist:hist.slice(-40),_picks:picks}))}catch(e){}}
+function cfg(){const m=S[S.mode];return{mode:S.mode,game:S.game,seats:S.seats,button:S.button,out:S.out.slice(0,S.seats),stacks:S.stacks.slice(0,S.seats),
+  sb:+m.sb,bb:+m.bb,ante:S.mode==='tour'?+m.ante:0,straddle:S.mode==='cash'&&m.straddle,fiveX:S.mode==='cash'&&m.fiveX,limpAdd:+(m.limpAdd??5),unit:+m.unit||1}}
+const fmt=x=>{if(x==null||!isFinite(x))return'–';const t=(+x).toLocaleString(undefined,{maximumFractionDigits:2});return S.mode==='cash'?'$'+t:t};
+const bbs=x=>S.mode==='tour'&&state?(' · '+(x/state.cfg.bb).toFixed(1)+' BB'):'';
+function startHand(){state=newHand(cfg());hist=[];picks=[];save();render()}
+function nextHand(){const n=S.seats;let b=(state&&state.button!=null?state.button:S.button);
+  for(let i=1;i<=n;i++){const k=(b+i)%n;if(!S.out[k]){b=k;break}}S.button=b;
+  // carry stacks forward if known
+  if(state&&state.players.some(p=>p.stack!=null)){const pay=state.showdown?payouts(state,picks).tot:{};
+    state.players.forEach((p,i)=>{if(p.stack!=null){let st=p.stack+(pay[i]||0);if(state.winner===i)st+=pot(state);S.stacks[i]=R(st)}})}
+  startHand()}
+function doAct(t,to){const ns=act(state,t,to);if(ns!==state){hist.push(state);state=ns;picks=[];save();render()}}
+function undo(){if(hist.length){state=hist.pop();picks=[];save();render()}}
+function seg(id,val,on){const el=$(id);el.querySelectorAll('button').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.v===val);b.onclick=()=>on(b.dataset.v)})}
+function render(){
+  document.body.dataset.mode=S.mode;
+  seg('modeSeg',S.mode,v=>{if(v!==S.mode){S.mode=v;startHand()}});
+  seg('gameSeg',S.game,v=>{S.game=v;if(state)state.cfg.game=v;picks=[];save();render()});
+  seg('tabSeg',S.tab,v=>{S.tab=v;save();render()});
+  $('handView').hidden=S.tab!=='hand';$('quickView').hidden=S.tab!=='quick';
+  const c=state.cfg;
+  $('stakes').innerHTML=S.mode==='cash'
+    ?`<span><b>${fmt(c.sb)}/${fmt(c.bb)}</b> cash</span>${c.straddle?'<span>Straddle on</span>':''}${c.fiveX?`<span>5x open, +${fmt(c.limpAdd)}/limper</span>`:''}<span>${S.game}</span>`
+    :`<span class="modebadge">Tournament</span><span>Blinds <b>${fmt(c.sb)}/${fmt(c.bb)}</b></span><span>BB ante <b>${fmt(c.ante)}</b></span><span>${S.game}</span>`;
+  if(S.tab==='quick'){quick();return}
+  drawTable();drawSide()}
+function drawTable(){
+  const t=$('table'),n=state.players.length,gap=28;
+  t.querySelectorAll('.seat,.bet').forEach(e=>e.remove());
+  $('potV').textContent=fmt(pot(state));
+  $('street').textContent=state.done?(state.showdown?'Showdown':'Hand over'):['Preflop','Flop','Turn','River'][state.street];
+  state.players.forEach((p,i)=>{
+    const a=(90+gap+i*(360-2*gap)/(n-1))*Math.PI/180,x=50+45*Math.cos(a),y=50+44*Math.sin(a);
+    const d=document.createElement('button');d.type='button';d.dataset.i=i;
+    const outNext=!!S.out[i]&&p.inHand;
+    d.className='seat'+(outNext?' outnext':'')+(!p.inHand?' out':p.folded?' fold':'')+(i===state.toAct?' act':'')+(p.allIn?' ai':'');
+    d.style.left=x+'%';d.style.top=y+'%';
+    let tag=outNext?'out next hand':!p.inHand?'dealt out':p.folded?'fold':p.allIn?'ALL-IN':i===state.sbSeat?'SB':i===state.bbSeat?'BB':i===state.straddleSeat?'STR':'';
+    if(p.stack!=null&&p.inHand&&!p.folded&&!p.allIn)tag=(tag?tag+' · ':'')+fmt(p.stack);
+    d.innerHTML=`<div class="disc">${p.seat}${i===state.button?'<span class="dealer">D</span>':''}</div><div class="tag${p.allIn?' ai':''}">${tag}</div>`;
+    d.setAttribute('aria-label',`Seat ${p.seat}: tap to deal ${S.out[i]?'in':'out'}`);
+    d.onclick=()=>toggleOut(i);
+    t.appendChild(d);
+    if(p.bet>0){const b=document.createElement('div');b.className='bet num';b.textContent=fmt(p.bet);
+      b.style.left=(50+28*Math.cos(a))+'%';b.style.top=(50+26*Math.sin(a))+'%';t.appendChild(b)}
+  })}
+function drawSide(){
+  const el=$('side'),s=state;
+  if(s.error){el.innerHTML=`<div class="panel"><div class="note">${s.error}. Open Setup to seat players.</div></div>`;return}
+  if(s.done&&!s.showdown){const w=s.players[s.winner];
+    el.innerHTML=`<div class="panel sd"><h2>Seat ${w.seat} wins</h2><div class="out num">${fmt(pot(s))}</div><div class="sub">Everyone else folded. Push the whole pot, including any uncalled bet.</div>
+    <button class="primary" id="nh">Next hand</button><div class="row2"><button id="un">Undo</button></div></div>`;
+    $('nh').onclick=nextHand;$('un').onclick=undo;return}
+  if(s.showdown){showdown(el);return}
+  const p=s.players[s.toAct],L=limits(s);
+  const callLbl=L.toCall>0?`Call<small>${fmt(L.toCall)}</small>`:'Check';
+  const r=L.isBet?'Bet':'Raise';
+  const shortAI=p.stack!=null&&L.cap<=s.currentBet;
+  el.innerHTML=`<div class="panel">
+   <div class="who"><div class="t">Seat <b>${p.seat}</b> to act</div><div class="sub">${L.toCall>0?'To call '+fmt(L.toCall):'Nothing to call'}${p.stack!=null?' · stack '+fmt(p.stack):''}</div></div>
+   <div class="big"><div class="stat max"><div class="k">${L.canRaise?(L.isBet?'Pot bet':'Pot raise to')+(L.fiveX?' (5x rule)':''):'No raise allowed'}</div><div class="v num">${L.canRaise?fmt(L.maxTo):'–'}</div><div class="sub">${L.canRaise?bbs(L.maxTo).replace(' · ',''):''}</div></div>
+   <div class="stat"><div class="k">Min ${r.toLowerCase()}${L.isBet?'':' to'}</div><div class="v num">${L.canRaise?fmt(L.minTo):'–'}</div></div></div>
+   <div class="acts">
+    <button class="fold w2" id="aF">Fold</button>
+    <button class="w2" id="aC">${shortAI?`All-in call<small>${fmt(L.cap-p.bet)}</small>`:callLbl}</button>
+    <button class="ai w2" id="aA">All-in${p.stack!=null?`<small>${fmt(L.cap)}</small>`:''}</button>
+    <button class="w3" id="aR" ${L.canRaise?'':'disabled'}>${r} amount…</button>
+    <button class="pot w3" id="aP" ${L.canRaise?'':'disabled'}>Pot<small>${L.canRaise?fmt(L.maxTo):'–'}</small></button>
+   </div>
+   <div class="row2"><button id="un" ${hist.length?'':'disabled'}>Undo</button>${S.mode==='cash'?`<button id="stB" class="strad" aria-pressed="${!!S.cash.straddle}">Straddle ${S.cash.straddle?'ON':'off'}<br><span class="num">${fmt(2*S.cash.bb)}${S.cash.straddle!==!!s.cfg.straddle?' · next hand':''}</span></button>`:''}<button id="nh">New hand</button></div>
+   <div class="sub" style="margin-top:8px">Tap a seat on the table to deal it out or back in.</div>
+   ${s.shortNote?`<div class="note">${s.shortNote}.</div>`:''}
+   <details class="log"><summary>Hand log</summary>${s.log.slice(-14).join('<br>')}</details></div>`;
+  $('aF').onclick=()=>doAct('fold');$('aC').onclick=()=>doAct(shortAI?'allin':'call');
+  $('aA').onclick=()=>{if(p.stack!=null)doAct('allin');else openPad(true)};
+  $('aR').onclick=()=>openPad(false);$('aP').onclick=()=>doAct(L.maxTo>=L.cap&&p.stack!=null?'allin':'raise',L.maxTo);
+  $('un').onclick=undo;$('nh').onclick=()=>{if(hist.length===0||confirmInline('nh'))nextHand()};
+  if($('stB'))$('stB').onclick=toggleStraddle;
+}
+function fresh(){return hist.length===0&&!state.done}
+function toggleOut(i){S.out[i]=!S.out[i];if(fresh())startHand();else{save();render()}}
+function toggleStraddle(){S.cash.straddle=!S.cash.straddle;if(fresh())startHand();else{save();render()}}
+function confirmInline(id){const b=$(id);if(b.dataset.sure){return true}b.dataset.sure=1;b.textContent='Tap again to deal next hand';setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent='New hand'}},2500);return false}
+function showdown(el){
+  const s=state,{pots:P,returned}=pots(s),pay=payouts(s,picks),hl=S.game==='PLO8';
+  const name=k=>P.length===1?'Pot':k===0?'Main pot':'Side pot '+k;
+  el.innerHTML=`<div class="panel sd"><h2>${s.runout?'All-in: run it out, then pick winners':'Showdown: tap the winners'}</h2>
+   ${P.map((pt,k)=>{const pk=picks[k]||{hi:[],lo:[]};return`<div class="potcard"><div class="hd"><span>${name(k)}</span><span class="num" style="font-size:22px">${fmt(pt.amt)}</span></div>
+     <div class="picks"><span>${hl?'High':'Winner'}</span>${pt.elig.map(i=>`<button data-k="${k}" data-h="hi" data-i="${i}" aria-pressed="${pk.hi.includes(i)}">${s.players[i].seat}</button>`).join('')}</div>
+     ${hl?`<div class="picks"><span>Low</span>${pt.elig.map(i=>`<button data-k="${k}" data-h="lo" data-i="${i}" aria-pressed="${pk.lo.includes(i)}">${s.players[i].seat}</button>`).join('')}<span style="width:auto">none picked = no low</span></div>`:''}
+     ${pay.detail[k].ready&&pay.detail[k].lo?`<div class="sub">High half ${fmt(pay.detail[k].hi)} · low half ${fmt(pay.detail[k].lo)}</div>`:''}</div>`}).join('')}
+   ${returned?`<div class="note">Return uncalled ${fmt(returned.amt)} to seat ${s.players[returned.seat].seat} first.</div>`:''}
+   <h3>Push to each player</h3><div class="pay">${Object.keys(pay.tot).length?Object.entries(pay.tot).sort((a,b)=>a[0]-b[0]).map(([i,v])=>`<div><div class="sub">Seat ${s.players[i].seat}</div><div class="v num">${fmt(v)}</div></div>`).join(''):'<div class="sub">Pick a winner for each pot.</div>'}</div>
+   <button class="primary" id="nh" ${pay.detail.every(d=>d.ready)?'':'disabled'}>Next hand</button>
+   <div class="row2"><button id="un">Undo last action</button></div></div>`;
+  el.querySelectorAll('.picks button').forEach(b=>b.onclick=()=>{const k=+b.dataset.k,h=b.dataset.h,i=+b.dataset.i;
+    picks[k]=picks[k]||{hi:[],lo:[]};const a=picks[k][h];a.includes(i)?a.splice(a.indexOf(i),1):a.push(i);save();drawSide()});
+  $('nh').onclick=nextHand;$('un').onclick=undo}
+/* ---- amount pad ---- */
+function chipSet(){const bb=state.cfg.bb;if(S.mode==='cash'){return bb<=3?[5,25,100,500]:bb<=5?[5,25,100,1000]:[25,100,500,1000]}
+  const u=[25,100,500,1000,5000,25000,100000,500000];const st=u.filter(v=>v>=bb/4);return st.slice(0,4)}
+function padVal(){return entry===''?null:+entry}
+function openPad(ai){entry='';padAllIn=ai;$('padAI').checked=ai;$('pad').classList.add('on');drawPad()}
+function closePad(){$('pad').classList.remove('on')}
+function drawPad(){
+  const s=state,p=s.players[s.toAct],L=limits(s),v=padVal(),u=s.cfg.unit||1;
+  const unknown=p.stack==null;$('aiWrap').hidden=!unknown;
+  const r=L.isBet?'Bet':'Raise to';$('padT').textContent=padAllIn?'All-in, total in front':r;
+  $('padV').textContent=v==null?fmt(0):fmt(v);
+  const ok=v!=null&&(padAllIn?v>p.bet:(L.canRaise&&v>=L.minTo-1e-9&&v<=L.maxTo+1e-9));
+  $('padV').classList.toggle('bad',v!=null&&!ok);
+  $('padS').innerHTML=(p.bet>0?`Already in front: ${fmt(p.bet)}<br>`:'')+(v!=null&&v>s.currentBet&&!L.isBet?`Call ${fmt(s.currentBet-p.bet)} + raise ${fmt(v-s.currentBet)}<br>`:'')+`Min ${fmt(L.minTo)} · Max ${fmt(L.maxTo)}`;
+  $('chips').innerHTML=chipSet().map(c=>`<button data-c="${c}">+${fmt(c)}</button>`).join('');
+  const frac=f=>{const pa=L.potNow+L.toCall;let x=s.currentBet+f*pa;x=Math.round(x/u)*u;return R(Math.min(L.maxTo,Math.max(L.minTo,x)))};
+  const sz=[['Min',L.minTo],['½ Pot',frac(.5)],['¾ Pot',frac(.75)],['Pot',L.maxTo]];
+  $('sizes').innerHTML=sz.map(([n,x])=>`<button data-x="${x}">${n}<br><span class="num">${fmt(x)}</span></button>`).join('');
+  $('keys').innerHTML=['1','2','3','4','5','6','7','8','9','00','0','⌫'].map(k=>`<button data-k="${k}">${k}</button>`).join('');
+  const lbl=padAllIn?`All-in ${fmt(v)}`:(L.isBet?'Bet ':'Raise to ')+fmt(v);
+  $('padOK').disabled=!ok;$('padOK').textContent=ok?lbl:(v==null?'Enter an amount':`Min ${fmt(L.minTo)} · max ${fmt(L.maxTo)}`);
+  $('chips').querySelectorAll('button').forEach(b=>b.onclick=()=>{const base=v==null?p.bet:v;entry=String(R(base+ +b.dataset.c));drawPad()});
+  $('sizes').querySelectorAll('button').forEach(b=>b.onclick=()=>{entry=b.dataset.x;drawPad()});
+  $('keys').querySelectorAll('button').forEach(b=>b.onclick=()=>{const k=b.dataset.k;entry=k==='⌫'?entry.slice(0,-1):(entry+k).replace(/^0+(?=\d)/,'');drawPad()});
+}
+$('padAI').onchange=e=>{padAllIn=e.target.checked;drawPad()};
+$('padX').onclick=closePad;$('pad').onclick=e=>{if(e.target.id==='pad')closePad()};
+$('padOK').onclick=()=>{const v=padVal();closePad();doAct(padAllIn?'allin':'raise',v)};
+/* ---- quick calc ---- */
+function quick(){
+  const g=id=>+$(id).value||0;
+  const mx=quickMax(g('qPot'),g('qCur'),g('qOwn'));$('qOut').textContent=(g('qCur')>0?'Raise to ':'Bet ')+fmt(mx);
+  $('qSub').textContent=g('qCur')>0?`Call ${fmt(g('qCur')-g('qOwn'))}, then raise the pot after the call (${fmt(g('qPot')+g('qCur')-g('qOwn'))}).`:'No bet yet: the max bet is the pot.';
+  const cu=g('cU')||1,cn=Math.max(1,Math.round(g('cN'))),sp=splitAmt(g('cAmt'),[...Array(cn).keys()],cu,[...Array(cn).keys()]);
+  const vals=Object.values(sp),lo=Math.min(...vals),odd=vals.filter(x=>x>lo).length;
+  $('cOut').textContent=fmt(lo)+' each';$('cSub').textContent=odd?`Plus one extra ${fmt(cu)} chip to ${odd} player${odd>1?'s':''}, starting left of the button.`:'Splits evenly.';
+  const hu=g('hU')||1,hh=Math.max(1,Math.round(g('hH'))),hl=Math.max(0,Math.round(g('hL'))),A=g('hAmt');
+  if(!hl){$('hOut').textContent='High scoops '+fmt(A);$('hSub').textContent='No qualifying low.';}
+  else{const loT=R(Math.floor(Math.round(A/hu)/2)*hu),hiT=R(A-loT);
+    const a=Object.values(splitAmt(hiT,[...Array(hh).keys()],hu,[...Array(hh).keys()])),b=Object.values(splitAmt(loT,[...Array(hl).keys()],hu,[...Array(hl).keys()]));
+    $('hOut').textContent=`High ${fmt(hiT)} · Low ${fmt(loT)}`;
+    $('hSub').textContent=`Each high: ${a.map(fmt).join(', ')}. Each low: ${b.map(fmt).join(', ')}. Odd chip goes to the high half.`}}
+document.querySelectorAll('#quickView input').forEach(i=>i.oninput=quick);
+/* ---- setup ---- */
+let draft;
+function openSetup(){draft=clone(S);$('setup').classList.add('on');drawSetup()}
+function drawSetup(){
+  const m=draft[draft.mode],cash=draft.mode==='cash';
+  const pre=[[1,2],[1,3],[2,5],[5,10]];
+  $('setupBody').innerHTML=`<h2 style="font:700 26px Barlow Condensed;margin:0">Setup: ${cash?'cash game':'tournament'}</h2>
+   ${cash?`<h3>Stakes</h3><div class="presets">${pre.map(([a,b])=>`<button data-p="${a},${b}" aria-pressed="${+m.sb===a&&+m.bb===b}">$${a}/$${b}</button>`).join('')}</div>`:''}
+   <div class="form">
+    <label class="f">Small blind<input type="number" inputmode="decimal" id="sSb" value="${m.sb}"></label>
+    <label class="f">Big blind<input type="number" inputmode="decimal" id="sBb" value="${m.bb}"></label>
+    ${cash?'':`<label class="f">Big blind ante<input type="number" inputmode="decimal" id="sAn" value="${m.ante}"></label>`}
+    <label class="f">Smallest chip in play<input type="number" inputmode="decimal" id="sU" value="${m.unit}"></label>
+    <label class="f">Seats at table<select id="sN">${[2,3,4,5,6,7,8,9,10].map(k=>`<option ${k===draft.seats?'selected':''}>${k}</option>`).join('')}</select></label>
+   </div>
+   ${cash?`<label class="chk"><input type="checkbox" id="sSt" ${m.straddle?'checked':''}> UTG straddle (2x big blind)</label>
+   <label class="chk"><input type="checkbox" id="s5" ${m.fiveX?'checked':''}> First preflop raise can go to 5x the big blind</label>
+   <label class="f" style="max-width:320px">Each limper after the first adds<input type="number" inputmode="decimal" id="sLa" value="${m.limpAdd??5}"></label>`:''}
+   <h3>Seats</h3><div class="sub">Tap a seat to sit it out or back in. Tap D to give it the button. Stacks are optional; enter them to get one-tap all-ins.</div>
+   <div class="seatgrid">${Array.from({length:draft.seats},(_,i)=>`<div><button class="${draft.out[i]?'off':''}" data-o="${i}">Seat ${i+1}</button>
+     <button class="${draft.button===i?'btn':''}" data-b="${i}">D</button>
+     <input type="number" inputmode="decimal" placeholder="Stack" data-s="${i}" value="${draft.stacks[i]??''}"></div>`).join('')}</div>
+   <button class="primary" id="sOK">Save and deal a new hand</button><div class="row2"><button id="sX">Cancel</button><button id="sClr">Clear stacks</button></div>`;
+  const B=$('setupBody'),rd=()=>{m.sb=+$('sSb').value;m.bb=+$('sBb').value;m.unit=+$('sU').value||1;if(!cash)m.ante=+$('sAn').value||0;
+    if(cash){m.straddle=$('sSt').checked;m.fiveX=$('s5').checked;m.limpAdd=+$('sLa').value||0}
+    B.querySelectorAll('[data-s]').forEach(x=>{draft.stacks[+x.dataset.s]=x.value===''?null:+x.value})};
+  B.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{rd();const [a,c]=b.dataset.p.split(',').map(Number);m.sb=a;m.bb=c;m.unit=1;drawSetup()});
+  B.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{rd();const i=+b.dataset.o;draft.out[i]=!draft.out[i];drawSetup()});
+  B.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{rd();draft.button=+b.dataset.b;drawSetup()});
+  $('sN').onchange=e=>{rd();draft.seats=+e.target.value;if(draft.button>=draft.seats)draft.button=0;drawSetup()};
+  $('sClr').onclick=()=>{draft.stacks=[];drawSetup()};
+  $('sX').onclick=()=>$('setup').classList.remove('on');
+  $('sOK').onclick=()=>{rd();const {tab,game,mode}=S;S=Object.assign(draft,{tab,game,mode});$('setup').classList.remove('on');startHand()}}
+$('setupBtn').onclick=openSetup;
+/* ---- boot ---- */
+if(S._state&&S._state.players&&S._state.players.length===S.seats){state=S._state;hist=S._hist||[];picks=S._picks||[];delete S._state;delete S._hist;delete S._picks;render()}
+else{delete S._state;delete S._hist;delete S._picks;startHand()}

@@ -1,0 +1,43 @@
+const fs=require('fs');eval(fs.readFileSync(__dirname+'/engine.js','utf8'));
+let fails=0;const eq=(a,b,m)=>{if(JSON.stringify(a)!==JSON.stringify(b)){fails++;console.log('FAIL',m,'got',JSON.stringify(a),'want',JSON.stringify(b))}else console.log('ok',m)};
+const base={mode:'cash',game:'PLO',seats:6,sb:1,bb:3,ante:0,straddle:false,fiveX:false,unit:1,out:[],stacks:[],button:0};
+// $1/$3 no 5x: UTG (seat4, idx3) max 10
+let s=newHand(base);eq(s.toAct,3,'UTG to act');eq(limits(s).maxTo,10,'1/3 pot open 10');eq(limits(s).minTo,6,'min raise 6');
+s=newHand({...base,fiveX:true});eq(limits(s).maxTo,15,'5x open 15');
+s=act(s,'raise',15);eq(limits(s).maxTo,15+ (1+3+15) +15,'reraise normal math');// 15+19+15=49
+s=newHand({...base,sb:1,bb:2});eq(limits(s).maxTo,7,'1/2 open 7');
+s=newHand({...base,sb:1,bb:2,straddle:true});eq(limits(s).maxTo,15,'straddle 4 -> 15');eq(s.toAct,4,'left of straddle');
+// tournament BBA 1000/2000/2000 -> 9000
+s=newHand({...base,mode:'tour',sb:1000,bb:2000,ante:2000,unit:100});eq(limits(s).maxTo,9000,'BBA 9000');
+// postflop: pot 100, bet 50 -> 250
+s=newHand({...base,seats:2,sb:1,bb:2});// HU: button idx0 sb acts first
+eq(s.toAct,0,'HU button acts first');
+s=act(s,'raise',2*0+ 6);// button raises to 6? max is 2+3... just check pot math later
+s=act(s,'call');eq(s.street,1,'flop');eq(pot(s),12,'pot 12');eq(s.toAct,1,'BB first postflop');
+s=act(s,'raise',6);eq(limits(s).maxTo,6+18+6,'pot 12 bet 6 -> 30');eq(limits(s).minTo,12,'min raise 12');
+// min raise chain: bet 50 raise to 150 -> next min 250
+s=newHand({...base,seats:3,sb:1,bb:2});s=act(s,'call');s=act(s,'call');s=act(s,'call');eq(s.street,1,'flop 3way');
+s=act(s,'raise',50);s=act(s,'raise',150);eq(limits(s).minTo,250,'min 250');
+// side pots
+s=newHand({...base,seats:3,sb:1,bb:2,stacks:[100,40,200]});
+s=act(s,'allin');// btn idx0 all-in 100
+s=act(s,'allin');// sb idx1 all-in 40
+s=act(s,'call');// bb calls 100
+let P=pots(s);eq(s.showdown,true,'runout');eq(P.pots.map(p=>[p.amt,p.elig.length]),[[120,3],[120,2]],'side pots');eq(P.returned,null,'nothing returned');
+// uncalled returned
+s=newHand({...base,seats:3,sb:1,bb:2,stacks:[300,120,500]});s=act(s,'fold');s=act(s,'allin');s=act(s,'raise',300);
+s=act(s,'fold'); // can't: sb all-in, so bb's raise... check
+P=pots(s);console.log(JSON.stringify(P),s.done,s.showdown);
+// splits
+eq(splitAmt(205,[0,1],5,[1,2,0]),{"1":105,"0":100},'chop odd chip left of button');
+s=newHand({...base,game:'PLO8',seats:3,sb:1,bb:2,unit:1});s.players.forEach(p=>p.total=70);s.showdown=true;
+let pay=payouts(s,[{hi:[0],lo:[1,2]}]);eq(pay.tot,{"0":105,"1":53,"2":52},'hilo 210');
+pay=payouts(s,[{hi:[0],lo:[]}]);eq(pay.tot,{"0":210},'no low scoop');
+eq(quickMax(150,50,0),250,'quick 250');
+// short all-in doesn't reopen
+s=newHand({...base,seats:3,sb:1,bb:2,stacks:[500,500,13]});
+s=act(s,'raise',10);s=act(s,'call');s=act(s,'allin');// bb all-in 13 short raise of 3
+eq(s.toAct,0,'back to opener');eq(limits(s).canRaise,false,'cannot re-raise after short all-in');eq(limits(s).toCall,3,'call 3');
+s=newHand({...base,fiveX:true});s=act(s,'call');eq(limits(s).maxTo,15,'1 limper 15');s=act(s,'call');eq(limits(s).maxTo,20,'2 limpers 20');s=act(s,'call');eq(limits(s).maxTo,25,'3 limpers 25');
+s=act(s,'raise',25);eq(limits(s).maxTo,25+(1+3+9+25)+24,'reraise after 5x open normal math');
+console.log(fails?fails+' FAILED':'ALL PASS');
