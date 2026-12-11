@@ -7,8 +7,8 @@ s=newHand({...base,fiveX:true});eq(limits(s).maxTo,15,'5x open 15');
 s=act(s,'raise',15);eq(limits(s).maxTo,15+ (1+3+15) +15,'reraise normal math');// 15+19+15=49
 s=newHand({...base,sb:1,bb:2});eq(limits(s).maxTo,7,'1/2 open 7');
 s=newHand({...base,sb:1,bb:2,straddle:true});eq(limits(s).maxTo,15,'straddle 4 -> 15');eq(s.toAct,4,'left of straddle');
-// tournament BBA 1000/2000/2000 -> 9000
-s=newHand({...base,mode:'tour',sb:1000,bb:2000,ante:2000,unit:100});eq(limits(s).maxTo,9000,'BBA 9000');
+// tournament BBA 1000/2000/2000: ante left out preflop -> 7000; counts postflop
+s=newHand({...base,mode:'tour',sb:1000,bb:2000,ante:2000,unit:100});eq(limits(s).maxTo,7000,'BBA open 7000 (no ante)');
 // postflop: pot 100, bet 50 -> 250
 s=newHand({...base,seats:2,sb:1,bb:2});// HU: button idx0 sb acts first
 eq(s.toAct,0,'HU button acts first');

@@ -40,7 +40,9 @@ function limits(s){
   const p=s.players[s.toAct];if(!p)return null;const c=s.cfg;
   const toCall=R(Math.min(s.currentBet-p.bet,p.stack==null?Infinity:p.stack));
   const cap=p.stack==null?Infinity:R(p.bet+p.stack); // max total for street
-  let maxTo=R(s.currentBet+pot(s)+(s.currentBet-p.bet));
+  // preflop the BB ante is left out of the pot-limit math (house rule); it counts from the flop on
+  const potForLimit=R(pot(s)-(s.street===0?(s.antePaid||0):0));
+  let maxTo=R(s.currentBet+potForLimit+(s.currentBet-p.bet));
   let fiveX=false;
   if(c.mode==='cash'&&c.fiveX&&s.street===0&&!s.raised){maxTo=R(5*s.big+(c.limpAdd??5)*Math.max(0,s.limpers-1));fiveX=true}
   let minTo=R(s.currentBet+Math.max(s.lastRaise,c.bb));
