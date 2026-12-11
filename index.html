@@ -571,13 +571,19 @@ function nextHand() {
     S.button = b;
     // carry stacks forward if known
     if (state && state.players.some(p => p.stack != null)) {
-        const pay = state.showdown ? payouts(state, picks).tot : {};
-        state.players.forEach((p, i) => { if (p.stack != null) {
-            let st = p.stack + (pay[i] || 0);
-            if (state.winner === i)
-                st += pot(state);
-            S.stacks[i] = R(st);
-        } });
+        state.players.forEach((p, i) => {
+            if (p.stack != null) {
+                // at a showdown the app doesn't know who won, so those players' stacks become unknown instead of wrong
+                if (state.showdown && p.inHand && !p.folded) {
+                    S.stacks[i] = null;
+                    return;
+                }
+                let st = p.stack;
+                if (state.winner === i)
+                    st += pot(state);
+                S.stacks[i] = R(st);
+            }
+        });
     }
     startHand();
 }

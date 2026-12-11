@@ -15,8 +15,11 @@ function startHand(){const c=cfg();if(S.bombNext){c.bomb=S.bombNext;S.bombNext=0
 function nextHand(){const n=S.seats;let b=(state&&state.button!=null?state.button:S.button);
   if(S.btnPending){b=S.button;S.btnPending=false}else{for(let i=1;i<=n;i++){const k=(b+i)%n;if(!S.out[k]){b=k;break}}}S.button=b;
   // carry stacks forward if known
-  if(state&&state.players.some(p=>p.stack!=null)){const pay=state.showdown?payouts(state,picks).tot:{};
-    state.players.forEach((p,i)=>{if(p.stack!=null){let st=p.stack+(pay[i]||0);if(state.winner===i)st+=pot(state);S.stacks[i]=R(st)}})}
+  if(state&&state.players.some(p=>p.stack!=null)){
+    state.players.forEach((p,i)=>{if(p.stack!=null){
+      // at a showdown the app doesn't know who won, so those players' stacks become unknown instead of wrong
+      if(state.showdown&&p.inHand&&!p.folded){S.stacks[i]=null;return}
+      let st=p.stack;if(state.winner===i)st+=pot(state);S.stacks[i]=R(st)}})}
   startHand()}
 function doAct(t,to){const ns=act(state,t,to);if(ns!==state){hist.push(state);state=ns;picks=[];save();render()}}
 function undo(){if(hist.length){state=hist.pop();picks=[];save();render()}}
