@@ -73,13 +73,16 @@ function drawSide(){
     <button class="fold w2" id="aF">Fold</button>
     <button class="w2" id="aC">${shortAI?`All-in call<small>${fmt(L.cap-p.bet)}</small>`:callLbl}</button>
     <button class="pot w2" id="aP" ${L.canRaise?'':'disabled'}>Pot<small>${L.canRaise?fmt(L.maxTo):'–'}</small></button>
-    <button class="raise" id="aR" ${L.canRaise?'':'disabled'} style="grid-column:span 6">${r} amount…</button>
+    <div style="grid-column:span 6;display:grid;grid-template-columns:4fr 1fr;grid-gap:8px;gap:8px">
+     <button class="raise" id="aR" ${L.canRaise?'':'disabled'}>${r} amount…</button>
+     <button class="ai" id="aA">All-in${p.stack!=null?`<small>${fmt(L.cap)}</small>`:''}</button></div>
    </div>
    <div class="row2"><button id="un" ${hist.length?'':'disabled'}>Undo</button>${S.mode==='cash'?`<button id="stB" class="strad" aria-pressed="${!!S.cash.straddle}">Straddle ${S.cash.straddle?'ON':'off'}<br><span class="num">${fmt(2*S.cash.bb)}${S.cash.straddle!==!!s.cfg.straddle?' · next hand':''}</span></button>`:''}<button id="nh">New hand</button></div>
    <div class="sub" style="margin-top:8px">Tap a seat to deal it out or in. Double-tap a seat to give it the button.</div>
    ${s.shortNote?`<div class="note">${s.shortNote}.</div>`:''}
    <details class="log"><summary>Hand log</summary>${s.log.slice(-14).join('<br>')}</details></div>`;
   $('aF').onclick=()=>doAct('fold');$('aC').onclick=()=>doAct(shortAI?'allin':'call');
+  $('aA').onclick=()=>{if(p.stack!=null)doAct('allin');else openPad(true)};
   $('aR').onclick=()=>openPad(false);$('aP').onclick=()=>doAct(L.maxTo>=L.cap&&p.stack!=null?'allin':'raise',L.maxTo);
   $('un').onclick=undo;$('nh').onclick=()=>{if(hist.length===0||confirmInline('nh'))nextHand()};
   if($('stB'))$('stB').onclick=toggleStraddle;
@@ -118,7 +121,7 @@ function drawPad(){
   const unknown=p.stack==null;$('aiWrap').hidden=!unknown;
   const r=L.isBet?'Bet':'Raise to';$('padT').textContent=padAllIn?'All-in, total in front':r;
   $('padV').textContent=v==null?fmt(0):fmt(v);
-  const ok=v!=null&&(padAllIn?v>p.bet:(L.canRaise&&v>=L.minTo-1e-9&&v<=L.maxTo+1e-9));
+  const ok=v!=null&&(padAllIn?(v>p.bet&&v<=(L.canRaise?L.maxTo:s.currentBet)+1e-9):(L.canRaise&&v>=L.minTo-1e-9&&v<=L.maxTo+1e-9));
   $('padV').classList.toggle('bad',v!=null&&!ok);
   $('padS').innerHTML=(p.bet>0?`Already in front: ${fmt(p.bet)}<br>`:'')+(v!=null&&v>s.currentBet&&!L.isBet?`Call ${fmt(s.currentBet-p.bet)} + raise ${fmt(v-s.currentBet)}<br>`:'')+`Min ${fmt(L.minTo)} · Max ${fmt(L.maxTo)}`;
   $('chips').innerHTML=chipSet().map(c=>`<button data-c="${c}">+${fmt(c)}</button>`).join('');
@@ -127,7 +130,7 @@ function drawPad(){
   $('sizes').innerHTML=sz.map(([n,x])=>`<button data-x="${x}">${n}<br><span class="num">${fmt(x)}</span></button>`).join('');
   $('keys').innerHTML=['1','2','3','4','5','6','7','8','9','00','0','⌫'].map(k=>`<button data-k="${k}">${k}</button>`).join('');
   const lbl=padAllIn?`All-in ${fmt(v)}`:(L.isBet?'Bet ':'Raise to ')+fmt(v);
-  $('padOK').disabled=!ok;$('padOK').textContent=ok?lbl:(v==null?'Enter an amount':`Min ${fmt(L.minTo)} · max ${fmt(L.maxTo)}`);
+  $('padOK').disabled=!ok;$('padOK').textContent=ok?lbl:(v==null?'Enter an amount':padAllIn?`All-in can't be over ${fmt(L.canRaise?L.maxTo:s.currentBet)}`:`Min ${fmt(L.minTo)} · max ${fmt(L.maxTo)}`);
   $('chips').querySelectorAll('button').forEach(b=>b.onclick=()=>{const base=v==null?p.bet:v;entry=String(R(base+ +b.dataset.c));drawPad()});
   $('sizes').querySelectorAll('button').forEach(b=>b.onclick=()=>{entry=b.dataset.x;drawPad()});
   $('keys').querySelectorAll('button').forEach(b=>b.onclick=()=>{const k=b.dataset.k;entry=k==='⌫'?entry.slice(0,-1):(entry+k).replace(/^0+(?=\d)/,'');drawPad()});
