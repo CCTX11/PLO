@@ -40,7 +40,9 @@ function drawTable(){
   const anyAI=state.players.some(p=>p.inHand&&!p.folded&&p.allIn);let pl=$('potList');
   if(!pl){pl=document.createElement('div');pl.id='potList';pl.className='potlist';document.querySelector('.center').appendChild(pl)}
   if(anyAI){const P=state.showdown?pots(state).pots:livePots(state);
-    pl.innerHTML=P.map((pt,k)=>`<div><b>${k===0?'Main':'Side '+k}</b> <span class="num">${fmt(pt.amt)}</span> <span class="el">seats ${pt.elig.map(i=>state.players[i].seat).join(', ')}</span></div>`).join('');
+    const chipCol=['#e8b53a','#c62828','#1f8a4c','#1e5a8b','#222','#7b3fa0'];
+    const stack=(amt,k)=>{const n=Math.max(1,Math.min(6,1+Math.floor(Math.log(amt/state.cfg.bb+1)/Math.log(3))));let h='';for(let j=0;j<n;j++)h+=`<i style="bottom:${j*4}px;background:${chipCol[k%chipCol.length]}"></i>`;return `<span class="stk" style="height:${12+(n-1)*4}px">${h}</span>`};
+    pl.innerHTML=P.map((pt,k)=>`<div>${stack(pt.amt,k)}<b>${k===0?'Main':'Side '+k}</b> <span class="num">${fmt(pt.amt)}</span> <span class="el">seats ${pt.elig.map(i=>state.players[i].seat).join(', ')}</span></div>`).join('');
   }else pl.innerHTML='';
   document.querySelector('.center').classList.toggle('hasp',!!pl.innerHTML);document.querySelector('.feltlogo').style.display=pl.innerHTML?'none':'';
   $('street').textContent=state.done?(state.showdown?'Showdown':'Hand over'):['Preflop','Flop','Turn','River'][state.street];
