@@ -595,8 +595,8 @@ function drawTable() {
         pl.className = 'potlist';
         document.querySelector('.center').appendChild(pl);
     }
-    if (anyAI && !state.showdown) {
-        const P = livePots(state);
+    if (anyAI) {
+        const P = state.showdown ? pots(state).pots : livePots(state);
         pl.innerHTML = P.map((pt, k) => `<div><b>${k === 0 ? 'Main' : 'Side ' + k}</b> <span class="num">${fmt(pt.amt)}</span> <span class="el">seats ${pt.elig.map(i => state.players[i].seat).join(', ')}</span></div>`).join('');
     }
     else

@@ -39,7 +39,7 @@ function drawTable(){
   $('potV').textContent=fmt(pot(state));
   const anyAI=state.players.some(p=>p.inHand&&!p.folded&&p.allIn);let pl=$('potList');
   if(!pl){pl=document.createElement('div');pl.id='potList';pl.className='potlist';document.querySelector('.center').appendChild(pl)}
-  if(anyAI&&!state.showdown){const P=livePots(state);
+  if(anyAI){const P=state.showdown?pots(state).pots:livePots(state);
     pl.innerHTML=P.map((pt,k)=>`<div><b>${k===0?'Main':'Side '+k}</b> <span class="num">${fmt(pt.amt)}</span> <span class="el">seats ${pt.elig.map(i=>state.players[i].seat).join(', ')}</span></div>`).join('');
   }else pl.innerHTML='';
   document.querySelector('.center').classList.toggle('hasp',!!pl.innerHTML);document.querySelector('.feltlogo').style.display=pl.innerHTML?'none':'';
