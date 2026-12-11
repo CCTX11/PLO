@@ -20,11 +20,12 @@ function nextHand(){const n=S.seats;let b=(state&&state.button!=null?state.butto
   startHand()}
 function doAct(t,to){const ns=act(state,t,to);if(ns!==state){hist.push(state);state=ns;picks=[];save();render()}}
 function undo(){if(hist.length){state=hist.pop();picks=[];save();render()}}
-function seg(id,val,on){const el=$(id);el.querySelectorAll('button').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.v===val);b.onclick=()=>on(b.dataset.v)})}
+function seg(id,val,on){const el=$(id);el.querySelectorAll('button[data-v]').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.v===val);b.onclick=()=>on(b.dataset.v)})}
 function render(){
   document.body.dataset.mode=S.mode;
   seg('modeSeg',S.mode,v=>{if(v!==S.mode){S.mode=v;startHand()}});
   seg('gameSeg',S.game,v=>{S.game=v;if(state)state.cfg.game=v;picks=[];save();render()});
+  $('bpB').hidden=S.mode!=='cash';$('bpB').setAttribute('aria-pressed',!!state.bomb);$('bpB').onclick=bomb;
   seg('tabSeg',S.tab,v=>{S.tab=v;save();render()});
   $('handView').hidden=S.tab!=='hand';$('quickView').hidden=S.tab!=='quick';
   const c=state.cfg;
@@ -85,7 +86,7 @@ function drawSide(){
      <button class="raise" id="aR" ${L.canRaise?'':'disabled'}>${r} amount…</button>
      <button class="ai" id="aA">All-in${p.stack!=null?`<small>${fmt(L.cap)}</small>`:''}</button></div>
    </div>
-   <div class="row2"><button id="un" ${hist.length?'':'disabled'}>Undo</button>${S.mode==='cash'?(()=>{const st=S.cash.straddle===true?'utg':(S.cash.straddle||'off');const cs=s.cfg.straddle===true?'utg':(s.cfg.straddle||'off');return `<button id="stB" class="strad" aria-pressed="${st!=='off'}">Straddle: ${{off:'Off',utg:'UTG',button:'Button'}[st]}<br><span class="num">${st==='off'?'tap for UTG':fmt(2*S.cash.bb)}${st!==cs?' · next hand':''}</span></button>`})():''}${S.mode==='cash'?'<button id="bpB">Bomb pot</button>':''}<button id="nh">New hand</button></div>
+   <div class="row2"><button id="un" ${hist.length?'':'disabled'}>Undo</button>${S.mode==='cash'?(()=>{const st=S.cash.straddle===true?'utg':(S.cash.straddle||'off');const cs=s.cfg.straddle===true?'utg':(s.cfg.straddle||'off');return `<button id="stB" class="strad" aria-pressed="${st!=='off'}">Straddle: ${{off:'Off',utg:'UTG',button:'Button'}[st]}<br><span class="num">${st==='off'?'tap for UTG':fmt(2*S.cash.bb)}${st!==cs?' · next hand':''}</span></button>`})():''}<button id="nh">New hand</button></div>
    <div class="sub" style="margin-top:8px">Tap a seat to deal it out or in. Double-tap a seat to give it the button.</div>
    ${s.shortNote?`<div class="note">${s.shortNote}.</div>`:''}
    <details class="log"><summary>Hand log</summary>${s.log.slice(-14).join('<br>')}</details></div>`;
@@ -93,7 +94,7 @@ function drawSide(){
   $('aA').onclick=()=>{if(p.stack!=null)doAct('allin');else openPad(true)};
   $('aR').onclick=()=>openPad(false);$('aP').onclick=()=>doAct(L.maxTo>=L.cap&&p.stack!=null?'allin':'raise',L.maxTo);
   $('un').onclick=undo;$('nh').onclick=()=>{if(hist.length===0||confirmInline('nh'))nextHand()};
-  if($('stB'))$('stB').onclick=toggleStraddle;if($('bpB'))$('bpB').onclick=bomb;
+  if($('stB'))$('stB').onclick=toggleStraddle;
 }
 function fresh(){return hist.length===0&&!state.done}
 var tapT=null,tapI=-1;
