@@ -643,8 +643,7 @@ function drawSide() {
         return;
     }
     if (s.done && !s.showdown) {
-        const w = s.players[s.winner];
-        el.innerHTML = `<div class="panel sd"><h2>Seat ${w.seat} wins</h2><div class="out num">${fmt(pot(s))}</div><div class="sub">Everyone else folded. Push the whole pot, including any uncalled bet.</div>
+        el.innerHTML = `<div class="panel sd"><h2>Hand over</h2><div class="sub">Everyone else folded.</div>
     <button class="primary" id="nh">Next hand</button><div class="row2"><button id="un">Undo</button></div></div>`;
         $('nh').onclick = nextHand;
         $('un').onclick = undo;
@@ -730,28 +729,11 @@ function confirmInline(id) { const b = $(id); if (b.dataset.sure) {
     b.textContent = 'New hand';
 } }, 2500); return false; }
 function showdown(el) {
-    const s = state, { pots: P, returned } = pots(s), pay = payouts(s, picks), hl = S.game === 'PLO8';
-    const name = k => P.length === 1 ? 'Pot' : k === 0 ? 'Main pot' : 'Side pot ' + k;
-    el.innerHTML = `<div class="panel sd"><h2>${s.runout ? 'All-in: run it out, then pick winners' : 'Showdown: tap the winners'}</h2>
-   ${P.map((pt, k) => {
-        const pk = picks[k] || { hi: [], lo: [] };
-        return `<div class="potcard"><div class="hd"><span>${name(k)}</span><span class="num" style="font-size:22px">${fmt(pt.amt)}</span></div>
-     <div class="picks"><span>${hl ? 'High' : 'Winner'}</span>${pt.elig.map(i => `<button data-k="${k}" data-h="hi" data-i="${i}" aria-pressed="${pk.hi.includes(i)}">${s.players[i].seat}</button>`).join('')}</div>
-     ${hl ? `<div class="picks"><span>Low</span>${pt.elig.map(i => `<button data-k="${k}" data-h="lo" data-i="${i}" aria-pressed="${pk.lo.includes(i)}">${s.players[i].seat}</button>`).join('')}<span style="width:auto">none picked = no low</span></div>` : ''}
-     ${pay.detail[k].ready && pay.detail[k].lo ? `<div class="sub">High half ${fmt(pay.detail[k].hi)} · low half ${fmt(pay.detail[k].lo)}</div>` : ''}</div>`;
-    }).join('')}
+    const s = state, { returned } = pots(s);
+    el.innerHTML = `<div class="panel sd"><h2>${s.runout ? 'All-in: run it out' : 'Showdown'}</h2>
    ${returned ? `<div class="note">Return uncalled ${fmt(returned.amt)} to seat ${s.players[returned.seat].seat} first.</div>` : ''}
-   <h3>Push to each player</h3><div class="pay">${Object.keys(pay.tot).length ? Object.entries(pay.tot).sort((a, b) => a[0] - b[0]).map(([i, v]) => `<div><div class="sub">Seat ${s.players[i].seat}</div><div class="v num">${fmt(v)}</div></div>`).join('') : '<div class="sub">Pick a winner for each pot.</div>'}</div>
-   <button class="primary" id="nh" ${pay.detail.every(d => d.ready) ? '' : 'disabled'}>Next hand</button>
+   <button class="primary" id="nh">Next hand</button>
    <div class="row2"><button id="un">Undo last action</button></div></div>`;
-    el.querySelectorAll('.picks button').forEach(b => b.onclick = () => {
-        const k = +b.dataset.k, h = b.dataset.h, i = +b.dataset.i;
-        picks[k] = picks[k] || { hi: [], lo: [] };
-        const a = picks[k][h];
-        a.includes(i) ? a.splice(a.indexOf(i), 1) : a.push(i);
-        save();
-        drawSide();
-    });
     $('nh').onclick = nextHand;
     $('un').onclick = undo;
 }
