@@ -145,6 +145,7 @@ header{border-bottom-color:var(--gold2)}
 .club{display:block;height:30px;width:auto}header h1 small{display:block;font:600 13px/1.2 Barlow,sans-serif;color:var(--dim);margin-top:2px}
 .feltlogo{position:absolute;left:32%;width:36%;bottom:14%;opacity:.3;pointer-events:none}
 @media(max-width:899px){.club{height:22px}header{padding:8px 8px}header>*{margin:3px}.seg button{padding:8px 9px;font-size:16px}#setupBtn{padding:0 10px}}
+.sizes{grid-template-columns:repeat(2,minmax(0,1fr))}
 [hidden]{display:none!important}
 @media(max-width:600px){header h1{display:none}header{padding:8px 10px}.seg button{padding:8px 10px}#setupBtn{margin-left:auto}main{padding:6px 10px 16px}.acts{grid-template-columns:repeat(6,minmax(0,1fr))}.acts button{min-height:60px;font-size:15px}}
 @media(prefers-reduced-motion:no-preference){.seat.act .disc{animation:p 1.6s ease-in-out infinite}@keyframes p{50%{box-shadow:0 0 0 7px rgba(242,193,78,.15),0 0 24px rgba(242,193,78,.7)}}}
@@ -693,7 +694,7 @@ function drawPad() {
     $('padS').innerHTML = (p.bet > 0 ? `Already in front: ${fmt(p.bet)}<br>` : '') + (v != null && v > s.currentBet && !L.isBet ? `Call ${fmt(s.currentBet - p.bet)} + raise ${fmt(v - s.currentBet)}<br>` : '') + `Min ${fmt(L.minTo)} · Max ${fmt(L.maxTo)}`;
     $('chips').innerHTML = chipSet().map(c => `<button data-c="${c}">+${fmt(c)}</button>`).join('');
     const frac = f => { const pa = L.potNow + L.toCall; let x = s.currentBet + f * pa; x = Math.round(x / u) * u; return R(Math.min(L.maxTo, Math.max(L.minTo, x))); };
-    const sz = [['Min', L.minTo], ['½ Pot', frac(.5)], ['¾ Pot', frac(.75)], ['Pot', L.maxTo]];
+    const sz = [['Min', L.minTo], ['Pot', L.maxTo]];
     $('sizes').innerHTML = sz.map(([n, x]) => `<button data-x="${x}">${n}<br><span class="num">${fmt(x)}</span></button>`).join('');
     $('keys').innerHTML = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '00', '0', '⌫'].map(k => `<button data-k="${k}">${k}</button>`).join('');
     const lbl = padAllIn ? `All-in ${fmt(v)}` : (L.isBet ? 'Bet ' : 'Raise to ') + fmt(v);

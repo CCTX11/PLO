@@ -119,7 +119,7 @@ function drawPad(){
   $('padS').innerHTML=(p.bet>0?`Already in front: ${fmt(p.bet)}<br>`:'')+(v!=null&&v>s.currentBet&&!L.isBet?`Call ${fmt(s.currentBet-p.bet)} + raise ${fmt(v-s.currentBet)}<br>`:'')+`Min ${fmt(L.minTo)} · Max ${fmt(L.maxTo)}`;
   $('chips').innerHTML=chipSet().map(c=>`<button data-c="${c}">+${fmt(c)}</button>`).join('');
   const frac=f=>{const pa=L.potNow+L.toCall;let x=s.currentBet+f*pa;x=Math.round(x/u)*u;return R(Math.min(L.maxTo,Math.max(L.minTo,x)))};
-  const sz=[['Min',L.minTo],['½ Pot',frac(.5)],['¾ Pot',frac(.75)],['Pot',L.maxTo]];
+  const sz=[['Min',L.minTo],['Pot',L.maxTo]];
   $('sizes').innerHTML=sz.map(([n,x])=>`<button data-x="${x}">${n}<br><span class="num">${fmt(x)}</span></button>`).join('');
   $('keys').innerHTML=['1','2','3','4','5','6','7','8','9','00','0','⌫'].map(k=>`<button data-k="${k}">${k}</button>`).join('');
   const lbl=padAllIn?`All-in ${fmt(v)}`:(L.isBet?'Bet ':'Raise to ')+fmt(v);
