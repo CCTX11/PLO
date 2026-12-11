@@ -205,6 +205,7 @@ header{border-bottom-color:var(--gold2)}
   <button class="primary" id="padOK">Confirm</button>
   <div class="row2"><button id="padX">Cancel</button></div>
 </div></div>
+<div class="sheet" id="bombSheet"></div>
 <div class="sheet" id="setup"><div id="setupBody"></div></div>
 <script>window.onerror=function(m,s,l,c){var d=document.getElementById("errbox");if(!d){d=document.createElement("div");d.id="errbox";d.style.cssText="position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#b71c1c;color:#fff;font:16px/1.4 sans-serif;padding:12px;border-radius:10px";document.body.appendChild(d)}d.textContent+="Error: "+m+" (line "+l+":"+c+") ";};</script>
 <script>
@@ -261,6 +262,24 @@ function newHand(cfg) {
     }
     s.sbSeat = sb;
     s.bbSeat = bb;
+    if (cfg.bomb > 0) { // bomb pot: everyone antes, no blinds, straight to the flop
+        for (const p of s.players)
+            if (p.inHand) {
+                put(p, cfg.bomb);
+                p.bet = 0;
+            }
+        s.bomb = cfg.bomb;
+        s.street = 1;
+        s.currentBet = 0;
+        s.lastRaise = cfg.bb;
+        s.raiseId = 1;
+        s.big = cfg.bb;
+        s.sbSeat = -1;
+        s.bbSeat = -1;
+        s.toAct = nextWhere(s, btn, p => p.inHand && !p.folded && !p.allIn);
+        s.log.push('Bomb pot ' + cfg.bomb + ' each, flop');
+        return s;
+    }
     put(s.players[sb], cfg.sb);
     put(s.players[bb], cfg.bb);
     let big = cfg.bb, last = bb;
@@ -528,7 +547,10 @@ function cfg() {
 var fmt = x => { if (x == null || !isFinite(x))
     return '–'; const t = (+x).toLocaleString(undefined, { maximumFractionDigits: 2 }); return S.mode === 'cash' ? '$' + t : t; };
 var bbs = x => S.mode === 'tour' && state ? (' · ' + (x / state.cfg.bb).toFixed(1) + ' BB') : '';
-function startHand() { state = newHand(cfg()); hist = []; picks = []; save(); render(); }
+function startHand() { const c = cfg(); if (S.bombNext) {
+    c.bomb = S.bombNext;
+    S.bombNext = 0;
+} state = newHand(c); hist = []; picks = []; save(); render(); }
 function nextHand() {
     const n = S.seats;
     let b = (state && state.button != null ? state.button : S.button);
@@ -584,9 +606,9 @@ function render() {
     $('handView').hidden = S.tab !== 'hand';
     $('quickView').hidden = S.tab !== 'quick';
     const c = state.cfg;
-    $('stakes').innerHTML = S.mode === 'cash'
+    $('stakes').innerHTML = (state.bomb ? `<span class="modebadge">Bomb pot ${fmt(state.bomb)}</span>` : '') + (S.mode === 'cash'
         ? `<span><b>${fmt(c.sb)}/${fmt(c.bb)}</b> cash</span>${c.straddle && c.straddle !== 'off' ? `<span>${c.straddle === 'button' ? 'Button' : 'UTG'} straddle</span>` : ''}${c.fiveX ? `<span>5x open, +${fmt(c.limpAdd)}/limper</span>` : ''}${c.roundTo > 1 ? `<span>Bets round to ${fmt(c.roundTo)}</span>` : ''}<span>${S.game}</span>`
-        : `<span class="modebadge">Tournament</span><span>Blinds <b>${fmt(c.sb)}/${fmt(c.bb)}</b></span><span>BB ante <b>${fmt(c.ante)}</b></span><span>${S.game}</span>`;
+        : `<span class="modebadge">Tournament</span><span>Blinds <b>${fmt(c.sb)}/${fmt(c.bb)}</b></span><span>BB ante <b>${fmt(c.ante)}</b></span><span>${S.game}</span>`);
     if (S.tab === 'quick') {
         quick();
         return;
@@ -677,7 +699,7 @@ function drawSide() {
      <button class="raise" id="aR" ${L.canRaise ? '' : 'disabled'}>${r} amount…</button>
      <button class="ai" id="aA">All-in${p.stack != null ? `<small>${fmt(L.cap)}</small>` : ''}</button></div>
    </div>
-   <div class="row2"><button id="un" ${hist.length ? '' : 'disabled'}>Undo</button>${S.mode === 'cash' ? (() => { const st = S.cash.straddle === true ? 'utg' : (S.cash.straddle || 'off'); const cs = s.cfg.straddle === true ? 'utg' : (s.cfg.straddle || 'off'); return `<button id="stB" class="strad" aria-pressed="${st !== 'off'}">Straddle: ${{ off: 'Off', utg: 'UTG', button: 'Button' }[st]}<br><span class="num">${st === 'off' ? 'tap for UTG' : fmt(2 * S.cash.bb)}${st !== cs ? ' · next hand' : ''}</span></button>`; })() : ''}<button id="nh">New hand</button></div>
+   <div class="row2"><button id="un" ${hist.length ? '' : 'disabled'}>Undo</button>${S.mode === 'cash' ? (() => { const st = S.cash.straddle === true ? 'utg' : (S.cash.straddle || 'off'); const cs = s.cfg.straddle === true ? 'utg' : (s.cfg.straddle || 'off'); return `<button id="stB" class="strad" aria-pressed="${st !== 'off'}">Straddle: ${{ off: 'Off', utg: 'UTG', button: 'Button' }[st]}<br><span class="num">${st === 'off' ? 'tap for UTG' : fmt(2 * S.cash.bb)}${st !== cs ? ' · next hand' : ''}</span></button>`; })() : ''}${S.mode === 'cash' ? '<button id="bpB">Bomb pot</button>' : ''}<button id="nh">New hand</button></div>
    <div class="sub" style="margin-top:8px">Tap a seat to deal it out or in. Double-tap a seat to give it the button.</div>
    ${s.shortNote ? `<div class="note">${s.shortNote}.</div>` : ''}
    <details class="log"><summary>Hand log</summary>${s.log.slice(-14).join('<br>')}</details></div>`;
@@ -694,6 +716,8 @@ function drawSide() {
         nextHand(); };
     if ($('stB'))
         $('stB').onclick = toggleStraddle;
+    if ($('bpB'))
+        $('bpB').onclick = bomb;
 }
 function fresh() { return hist.length === 0 && !state.done; }
 var tapT = null, tapI = -1;
@@ -724,6 +748,25 @@ else {
     save();
     render();
 } }
+function bomb() {
+    const el = $('bombSheet');
+    const bb = S.cash.bb;
+    el.innerHTML = `<div><h2 style="font:700 26px Barlow Condensed;margin:0 0 4px">Bomb pot</h2><div class="sub">Every dealt-in player puts in this amount, then it goes straight to the flop.</div>
+   <div class="sizes" style="grid-template-columns:repeat(5,minmax(0,1fr))">${[5, 10, 15, 20, 25].map(v => `<button data-bp="${v}">${fmt(v)}<br><span class="num">each</span></button>`).join('')}</div>
+   <div class="form"><label class="f">Other amount<input type="number" inputmode="decimal" id="bpX" placeholder="e.g. 50"></label></div>
+   <button class="primary" id="bpGo">Deal bomb pot</button><div class="row2"><button id="bpC">Cancel</button></div></div>`;
+    el.classList.add('on');
+    const go = v => { v = +v; if (!(v > 0))
+        return; el.classList.remove('on'); S.bombNext = v; if (fresh())
+        startHand();
+    else
+        nextHand(); };
+    el.querySelectorAll('[data-bp]').forEach(b => b.onclick = () => go(b.dataset.bp));
+    $('bpGo').onclick = () => go($('bpX').value);
+    $('bpC').onclick = () => el.classList.remove('on');
+    el.onclick = ev => { if (ev.target === el)
+        el.classList.remove('on'); };
+}
 function toggleStraddle() { const cur = S.cash.straddle === true ? 'utg' : (S.cash.straddle || 'off'); S.cash.straddle = { off: 'utg', utg: 'button', button: 'off' }[cur]; if (fresh())
     startHand();
 else {

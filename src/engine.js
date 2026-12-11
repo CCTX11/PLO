@@ -21,6 +21,10 @@ function newHand(cfg){
   let sb,bb;
   if(live===2){sb=btn;bb=nextWhere(s,btn,inH)}else{sb=nextWhere(s,btn,inH);bb=nextWhere(s,sb,inH)}
   s.sbSeat=sb;s.bbSeat=bb;
+  if(cfg.bomb>0){ // bomb pot: everyone antes, no blinds, straight to the flop
+    for(const p of s.players)if(p.inHand){put(p,cfg.bomb);p.bet=0}
+    s.bomb=cfg.bomb;s.street=1;s.currentBet=0;s.lastRaise=cfg.bb;s.raiseId=1;s.big=cfg.bb;s.sbSeat=-1;s.bbSeat=-1;
+    s.toAct=nextWhere(s,btn,p=>p.inHand&&!p.folded&&!p.allIn);s.log.push('Bomb pot '+cfg.bomb+' each, flop');return s}
   put(s.players[sb],cfg.sb);put(s.players[bb],cfg.bb);
   let big=cfg.bb,last=bb;
   if(cfg.mode==='tour'&&cfg.ante>0){const p=s.players[bb];let a=cfg.ante;if(p.stack!=null){a=Math.min(a,p.stack);p.stack=R(p.stack-a);if(p.stack<=0)p.allIn=true}p.total=R(p.total+a);s.antePaid=a}

@@ -47,4 +47,5 @@ s=newHand({...base,seats:4,sb:1,bb:2,stacks:[null,null,null,15]});s=act(s,'allin
 eq(livePots(s).map(p=>[p.amt,p.elig.length,!!p.open]),[[33,4,false],[35,3,true]],'live pots split only at all-in');
 s=newHand({...base,straddle:'button'});eq(s.toAct,1,'btn straddle: SB first');eq(s.players[0].bet,6,'button posts 6');
 s=act(s,'call');eq(s.toAct,2,'then BB');s=act(s,'call');eq(s.toAct,3,'then UTG');s=act(s,'call');s=act(s,'call');s=act(s,'call');eq(s.toAct,0,'button last');s=act(s,'call');eq(s.street,1,'flop after button checks');
+s=newHand({...base,bomb:20,out:[false,false,false,false,true,false]});eq([pot(s),s.street,s.toAct,s.currentBet],[100,1,1,0],'bomb pot 5x20, flop, SB first');eq(limits(s).maxTo,100,'pot bet 100 on flop');
 console.log(fails?fails+' FAILED':'ALL PASS');

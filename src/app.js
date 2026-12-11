@@ -11,7 +11,7 @@ function cfg(){const m=S[S.mode];return{mode:S.mode,game:S.game,seats:S.seats,bu
   sb:+m.sb,bb:+m.bb,ante:S.mode==='tour'?+m.ante:0,straddle:S.mode==='cash'&&m.straddle,fiveX:S.mode==='cash'&&m.fiveX,limpAdd:+(m.limpAdd??5),unit:+m.unit||1,roundTo:S.mode==='cash'?+(m.roundTo??5):+m.unit||0}}
 var fmt=x=>{if(x==null||!isFinite(x))return'–';const t=(+x).toLocaleString(undefined,{maximumFractionDigits:2});return S.mode==='cash'?'$'+t:t};
 var bbs=x=>S.mode==='tour'&&state?(' · '+(x/state.cfg.bb).toFixed(1)+' BB'):'';
-function startHand(){state=newHand(cfg());hist=[];picks=[];save();render()}
+function startHand(){const c=cfg();if(S.bombNext){c.bomb=S.bombNext;S.bombNext=0}state=newHand(c);hist=[];picks=[];save();render()}
 function nextHand(){const n=S.seats;let b=(state&&state.button!=null?state.button:S.button);
   if(S.btnPending){b=S.button;S.btnPending=false}else{for(let i=1;i<=n;i++){const k=(b+i)%n;if(!S.out[k]){b=k;break}}}S.button=b;
   // carry stacks forward if known
@@ -28,9 +28,9 @@ function render(){
   seg('tabSeg',S.tab,v=>{S.tab=v;save();render()});
   $('handView').hidden=S.tab!=='hand';$('quickView').hidden=S.tab!=='quick';
   const c=state.cfg;
-  $('stakes').innerHTML=S.mode==='cash'
+  $('stakes').innerHTML=(state.bomb?`<span class="modebadge">Bomb pot ${fmt(state.bomb)}</span>`:'')+(S.mode==='cash'
     ?`<span><b>${fmt(c.sb)}/${fmt(c.bb)}</b> cash</span>${c.straddle&&c.straddle!=='off'?`<span>${c.straddle==='button'?'Button':'UTG'} straddle</span>`:''}${c.fiveX?`<span>5x open, +${fmt(c.limpAdd)}/limper</span>`:''}${c.roundTo>1?`<span>Bets round to ${fmt(c.roundTo)}</span>`:''}<span>${S.game}</span>`
-    :`<span class="modebadge">Tournament</span><span>Blinds <b>${fmt(c.sb)}/${fmt(c.bb)}</b></span><span>BB ante <b>${fmt(c.ante)}</b></span><span>${S.game}</span>`;
+    :`<span class="modebadge">Tournament</span><span>Blinds <b>${fmt(c.sb)}/${fmt(c.bb)}</b></span><span>BB ante <b>${fmt(c.ante)}</b></span><span>${S.game}</span>`);
   if(S.tab==='quick'){quick();return}
   drawTable();drawSide()}
 function drawTable(){
@@ -85,7 +85,7 @@ function drawSide(){
      <button class="raise" id="aR" ${L.canRaise?'':'disabled'}>${r} amount…</button>
      <button class="ai" id="aA">All-in${p.stack!=null?`<small>${fmt(L.cap)}</small>`:''}</button></div>
    </div>
-   <div class="row2"><button id="un" ${hist.length?'':'disabled'}>Undo</button>${S.mode==='cash'?(()=>{const st=S.cash.straddle===true?'utg':(S.cash.straddle||'off');const cs=s.cfg.straddle===true?'utg':(s.cfg.straddle||'off');return `<button id="stB" class="strad" aria-pressed="${st!=='off'}">Straddle: ${{off:'Off',utg:'UTG',button:'Button'}[st]}<br><span class="num">${st==='off'?'tap for UTG':fmt(2*S.cash.bb)}${st!==cs?' · next hand':''}</span></button>`})():''}<button id="nh">New hand</button></div>
+   <div class="row2"><button id="un" ${hist.length?'':'disabled'}>Undo</button>${S.mode==='cash'?(()=>{const st=S.cash.straddle===true?'utg':(S.cash.straddle||'off');const cs=s.cfg.straddle===true?'utg':(s.cfg.straddle||'off');return `<button id="stB" class="strad" aria-pressed="${st!=='off'}">Straddle: ${{off:'Off',utg:'UTG',button:'Button'}[st]}<br><span class="num">${st==='off'?'tap for UTG':fmt(2*S.cash.bb)}${st!==cs?' · next hand':''}</span></button>`})():''}${S.mode==='cash'?'<button id="bpB">Bomb pot</button>':''}<button id="nh">New hand</button></div>
    <div class="sub" style="margin-top:8px">Tap a seat to deal it out or in. Double-tap a seat to give it the button.</div>
    ${s.shortNote?`<div class="note">${s.shortNote}.</div>`:''}
    <details class="log"><summary>Hand log</summary>${s.log.slice(-14).join('<br>')}</details></div>`;
@@ -93,7 +93,7 @@ function drawSide(){
   $('aA').onclick=()=>{if(p.stack!=null)doAct('allin');else openPad(true)};
   $('aR').onclick=()=>openPad(false);$('aP').onclick=()=>doAct(L.maxTo>=L.cap&&p.stack!=null?'allin':'raise',L.maxTo);
   $('un').onclick=undo;$('nh').onclick=()=>{if(hist.length===0||confirmInline('nh'))nextHand()};
-  if($('stB'))$('stB').onclick=toggleStraddle;
+  if($('stB'))$('stB').onclick=toggleStraddle;if($('bpB'))$('bpB').onclick=bomb;
 }
 function fresh(){return hist.length===0&&!state.done}
 var tapT=null,tapI=-1;
@@ -101,6 +101,15 @@ function seatTap(i){if(tapT&&tapI===i){clearTimeout(tapT);tapT=null;tapI=-1;move
   if(tapT)clearTimeout(tapT);tapI=i;tapT=setTimeout(()=>{tapT=null;tapI=-1;toggleOut(i)},320)}
 function moveButton(i){S.button=i;S.btnPending=true;if(fresh()){S.btnPending=false;startHand()}else{save();render()}}
 function toggleOut(i){S.out[i]=!S.out[i];if(fresh())startHand();else{save();render()}}
+function bomb(){const el=$('bombSheet');const bb=S.cash.bb;
+  el.innerHTML=`<div><h2 style="font:700 26px Barlow Condensed;margin:0 0 4px">Bomb pot</h2><div class="sub">Every dealt-in player puts in this amount, then it goes straight to the flop.</div>
+   <div class="sizes" style="grid-template-columns:repeat(5,minmax(0,1fr))">${[5,10,15,20,25].map(v=>`<button data-bp="${v}">${fmt(v)}<br><span class="num">each</span></button>`).join('')}</div>
+   <div class="form"><label class="f">Other amount<input type="number" inputmode="decimal" id="bpX" placeholder="e.g. 50"></label></div>
+   <button class="primary" id="bpGo">Deal bomb pot</button><div class="row2"><button id="bpC">Cancel</button></div></div>`;
+  el.classList.add('on');
+  const go=v=>{v=+v;if(!(v>0))return;el.classList.remove('on');S.bombNext=v;if(fresh())startHand();else nextHand()};
+  el.querySelectorAll('[data-bp]').forEach(b=>b.onclick=()=>go(b.dataset.bp));
+  $('bpGo').onclick=()=>go($('bpX').value);$('bpC').onclick=()=>el.classList.remove('on');el.onclick=ev=>{if(ev.target===el)el.classList.remove('on')}}
 function toggleStraddle(){const cur=S.cash.straddle===true?'utg':(S.cash.straddle||'off');S.cash.straddle={off:'utg',utg:'button',button:'off'}[cur];if(fresh())startHand();else{save();render()}}
 function confirmInline(id){const b=$(id);if(b.dataset.sure){return true}b.dataset.sure=1;b.textContent='Tap again to deal next hand';setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent='New hand'}},2500);return false}
 function showdown(el){
