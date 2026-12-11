@@ -20,8 +20,8 @@ s=newHand({...base,seats:3,sb:1,bb:2});s=act(s,'call');s=act(s,'call');s=act(s,'
 s=act(s,'raise',50);s=act(s,'raise',150);eq(limits(s).minTo,250,'min 250');
 // side pots
 s=newHand({...base,seats:3,sb:1,bb:2,stacks:[100,40,200]});
-s=act(s,'allin');// btn idx0 all-in 100
-s=act(s,'allin');// sb idx1 all-in 40
+s=act(s,'raise',100);// btn idx0 all-in 100
+s=act(s,'raise',40);// sb idx1 all-in 40
 s=act(s,'call');// bb calls 100
 let P=pots(s);eq(s.showdown,true,'runout');eq(P.pots.map(p=>[p.amt,p.elig.length]),[[120,3],[120,2]],'side pots');eq(P.returned,null,'nothing returned');
 // uncalled returned
@@ -43,9 +43,13 @@ s=act(s,'raise',25);eq(limits(s).maxTo,25+(1+3+9+25)+24,'reraise after 5x open n
 s=newHand({...base,fiveX:false,roundTo:5});eq([limits(s).minTo,limits(s).maxTo],[10,10],'rounded open 1/3');
 s=newHand({...base,fiveX:true,roundTo:5});s=act(s,'raise',15);s=act(s,'call');eq(limits(s).maxTo,65,'64 rounds to 65');eq(limits(s).minTo,30,'27 rounds up to 30');
 s=newHand({...base,fiveX:false,roundTo:5,seats:3,sb:1,bb:2});s=act(s,'call');s=act(s,'call');s=act(s,'call');s=act(s,'raise',10);eq(limits(s).maxTo,40,'pot 6+10, bet 10 -> 36 rounds up to 40');
-s=newHand({...base,seats:4,sb:1,bb:2,stacks:[null,null,null,15]});s=act(s,'allin');s=act(s,'raise',50);
+s=newHand({...base,seats:4,sb:1,bb:2,stacks:[null,null,null,15]});s=act(s,'raise',15);s=act(s,'raise',50);
 eq(livePots(s).map(p=>[p.amt,p.elig.length,!!p.open]),[[33,4,false],[35,3,true]],'live pots split only at all-in');
 s=newHand({...base,straddle:'button'});eq(s.toAct,1,'btn straddle: SB first');eq(s.players[0].bet,6,'button posts 6');
 s=act(s,'call');eq(s.toAct,2,'then BB');s=act(s,'call');eq(s.toAct,3,'then UTG');s=act(s,'call');s=act(s,'call');s=act(s,'call');eq(s.toAct,0,'button last');s=act(s,'call');eq(s.street,1,'flop after button checks');
 s=newHand({...base,bomb:20,out:[false,false,false,false,true,false]});eq([pot(s),s.street,s.toAct,s.currentBet],[100,1,1,0],'bomb pot 5x20, flop, SB first');eq(limits(s).maxTo,100,'pot bet 100 on flop');
 console.log(fails?fails+' FAILED':'ALL PASS');
+// all-in with a big known stack is capped at the pot limit
+{const c={mode:'cash',game:'PLO',seats:6,button:0,out:[],stacks:[1000,1000,1000,1000,1000,1000],sb:1,bb:3,ante:0,straddle:false,fiveX:false,limpAdd:5,unit:1,roundTo:5};
+ let s=newHand(c);const mx=limits(s).maxTo;s=act(s,'allin');const p=s.players.find(x=>x.bet===s.currentBet&&x.bet>3);
+ console.log(p&&p.bet===mx&&!p.allIn?'ok all-in capped at pot '+mx:'FAIL all-in cap '+(p&&p.bet));}

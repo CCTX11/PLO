@@ -57,10 +57,10 @@ function act(s0,type,to){
   if(type==='fold'){p.folded=true;s.log.push(`Seat ${p.seat} folds`)}
   else if(type==='call'){const amt=L.toCall;if(s.street===0&&!s.raised&&amt>0)s.limpers++;put(p,amt);s.log.push(amt>0?`Seat ${p.seat} calls ${amt}`:`Seat ${p.seat} checks`)}
   else if(type==='raise'||type==='allin'){
-    if(type==='allin'&&p.stack!=null)to=L.cap;
+    if(type==='allin'&&p.stack!=null)to=L.canRaise?Math.min(L.cap,L.maxTo):Math.min(L.cap,s.currentBet);
     to=R(to);if(!(to>p.bet))return s0;
     put(p,to-p.bet);
-    if(type==='allin'||p.stack===0)p.allIn=true;
+    if(p.stack===0||(type==='allin'&&p.stack==null))p.allIn=true;
     const size=R(p.bet-s.currentBet);
     if(p.bet>s.currentBet){
       if(size>=Math.max(s.lastRaise,s.cfg.bb)||s.currentBet===0&&size>=s.cfg.bb){s.lastRaise=size;s.raiseId++}

@@ -154,6 +154,31 @@ header{border-bottom-color:var(--gold2)}
 .seg .bpb{color:var(--gold)}.seg .bpb[aria-pressed=true]{background:var(--red);color:#fff}
 [hidden]{display:none!important}
 @media(max-width:600px){header h1{display:none}header{padding:8px 10px}.seg button{padding:8px 10px}#setupBtn{margin-left:auto}main{padding:6px 10px 16px}.acts{grid-template-columns:repeat(6,minmax(0,1fr))}.acts button{min-height:60px;font-size:15px}}
+
+/* Phone held sideways: table left, controls right, everything on one screen */
+@media (orientation:landscape) and (max-height:500px){
+header{padding:2px 6px}header>*{margin:2px}.club{height:16px}header h1{display:block}
+.seg button{min-height:30px;padding:4px 8px;font-size:13px}#setupBtn{min-height:30px;padding:0 8px;font-size:13px;margin-left:auto}
+.stakes{padding:0 8px;font-size:11px;white-space:nowrap;overflow:hidden;flex-wrap:nowrap}
+main.hand{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-gap:8px;gap:8px;padding:2px 8px 4px;max-width:none;align-items:center;min-height:0;height:calc(100vh - 62px)}
+main.hand>.table{width:min(100%,calc((100vh - 64px)*1.6));max-width:none;justify-self:center}
+.table::before{padding-top:62.5%}.felt{top:12%;bottom:12%}
+.seat .disc{width:32px;height:32px;font-size:15px}.tag{font-size:9px}.bet{font-size:11px;padding:1px 6px}
+.center .pot{font-size:26px}.potlist{font-size:10px}.potlist div{padding:1px 5px;margin-top:2px}.stk{width:14px}.stk i{width:14px;height:8px}
+#side{align-self:stretch;overflow:auto}
+.panel{padding:8px 10px}.who .t{font-size:16px}.who .sub{font-size:11px}
+.big{margin:5px 0;grid-gap:6px;gap:6px}.stat{padding:4px 8px;border-radius:10px}.stat .sub,.stat .l{font-size:10px}.stat .v{font-size:26px}
+.acts{grid-gap:6px;gap:6px}.acts button{min-height:46px;font-size:14px}.acts small{font-size:16px}
+.row2{margin-top:6px}.row2 button{min-height:34px;font-size:13px}
+.primary{min-height:40px;font-size:15px}
+#pad{justify-content:flex-end;align-items:stretch}
+#pad>div{max-width:none;width:min(640px,96vw);max-height:none;height:100%;border-radius:14px 0 0 14px;padding:8px 10px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-column-gap:10px;align-content:start;overflow:auto}
+#pad .pd,#pad .chips,#pad .sizes,#pad #aiWrap,#pad #padOK,#pad .row2{grid-column:1}
+#pad .keys{grid-column:2;grid-row:1 / span 6;margin-top:0}
+#pad .keys button{min-height:44px;font-size:20px}#pad .chips button,#pad .sizes button{min-height:38px;font-size:14px}#pad .chips,#pad .sizes{margin-top:6px}
+#padV{font-size:30px}
+.sheet>div{max-height:100vh;overflow:auto}
+}
 @media(prefers-reduced-motion:no-preference){.seat.act .disc{animation:p 1.6s ease-in-out infinite}@keyframes p{50%{box-shadow:0 0 0 7px rgba(242,193,78,.15),0 0 24px rgba(242,193,78,.7)}}}
 </style></head>
 <body data-mode="cash">

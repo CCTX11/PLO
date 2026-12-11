@@ -87,7 +87,7 @@ function drawSide(){
     <button class="pot w2" id="aP" ${L.canRaise?'':'disabled'}>Pot<small>${L.canRaise?fmt(L.maxTo):'–'}</small></button>
     <div style="grid-column:span 6;display:grid;grid-template-columns:4fr 1fr;grid-gap:8px;gap:8px">
      <button class="raise" id="aR" ${L.canRaise?'':'disabled'}>${r} amount…</button>
-     <button class="ai" id="aA">All-in${p.stack!=null?`<small>${fmt(L.cap)}</small>`:''}</button></div>
+     <button class="ai" id="aA">${p.stack!=null&&Math.min(L.cap,L.canRaise?L.maxTo:s.currentBet)<L.cap?'Max bet':'All-in'}${p.stack!=null?`<small>${fmt(Math.min(L.cap,L.canRaise?L.maxTo:s.currentBet))}</small>`:''}</button></div>
    </div>
    <div class="row2"><button id="un" ${hist.length?'':'disabled'}>Undo</button>${S.mode==='cash'?(()=>{const st=S.cash.straddle===true?'utg':(S.cash.straddle||'off');const cs=s.cfg.straddle===true?'utg':(s.cfg.straddle||'off');return `<button id="stB" class="strad" aria-pressed="${st!=='off'}">Straddle: ${{off:'Off',utg:'UTG',button:'Button'}[st]}<br><span class="num">${st==='off'?'tap for UTG':fmt(2*S.cash.bb)}${st!==cs?' · next hand':''}</span></button>`})():''}<button id="nh">New hand</button></div>
    <div class="sub" style="margin-top:8px">Tap a seat to deal it out or in. Double-tap a seat to give it the button.</div>
